@@ -25,12 +25,13 @@ FIXED_SENTENCE: dict[Language, str] = {
 _SPACES = "   "  # space, no-break space, narrow no-break space
 _PERCENT = rf"(?P<percent>[{_SPACES}]?%)?"
 # Not inside a word or another number ("Q4", "top10"); a comma or dot followed by a space is
-# punctuation. French: decimal comma, thousands separated by a space or a dot. English:
-# decimal point, thousands separated by a comma.
+# punctuation. French: decimal comma, thousands separated by a space or a dot; without
+# thousands, a dot is also a decimal mark, since models copy values from the rows as they are.
+# English: decimal point, thousands separated by a comma.
 _NUMBER: dict[Language, re.Pattern[str]] = {
     "fr": re.compile(
-        rf"(?<![\w.,])(?P<number>\d{{1,3}}(?:[{_SPACES}.]\d{{3}})+(?:,\d+)?|\d+(?:,\d+)?)"
-        rf"(?!\w){_PERCENT}"
+        rf"(?<![\w.,])(?P<number>(?P<grouped>\d{{1,3}}(?:[{_SPACES}.]\d{{3}})+(?:,\d+)?)"
+        rf"|\d+(?:[,.]\d+)?)(?!\w){_PERCENT}"
     ),
     "en": re.compile(
         rf"(?<![\w.,])(?P<number>\d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?|\d+(?:\.\d+)?)(?!\w){_PERCENT}"
@@ -46,15 +47,31 @@ class _Cited(NamedTuple):
     value: Decimal
     decimals: int
     percent: bool
+    start: int
+    end: int
+
+
+class FigureSource(NamedTuple):
+    """A figure of the text, and the cell it comes from (None when it is not a cell)."""
+
+    start: int
+    end: int
+    text: str
+    row: int | None
+    column: int | None
 
 
 def _cited(text: str, language: Language) -> Iterator[_Cited]:
     mark = _DECIMAL_MARK[language]
     for match in _NUMBER[language].finditer(text):
-        whole, _, fraction = match["number"].partition(mark)
+        number = match["number"]
+        if language == "fr" and match["grouped"] is None:
+            number = number.replace(".", mark)
+        whole, _, fraction = number.partition(mark)
         digits = re.sub(r"\D", "", whole)
         value = Decimal(f"{digits}.{fraction}" if fraction else digits)
-        yield _Cited(match[0], value, len(fraction), match["percent"] is not None)
+        percent = match["percent"] is not None
+        yield _Cited(match[0], value, len(fraction), percent, match.start(), match.end())
 
 
 def cited_numbers(text: str, language: Language) -> list[tuple[str, Decimal]]:
@@ -104,6 +121,27 @@ def _rounds_to(value: Decimal, decimals: int, target: Decimal) -> bool:
 def _is_supported(found: _Cited, permitted: set[Decimal]) -> bool:
     candidates = permitted | {value * 100 for value in permitted} if found.percent else permitted
     return any(_rounds_to(value, found.decimals, found.value) for value in candidates)
+
+
+def _from_cell(found: _Cited, cell: object) -> bool:
+    return _is_supported(found, {abs(value) for value in _cell_values(cell)})
+
+
+def figure_sources(
+    text: str, language: Language, rows: Sequence[Sequence[object]]
+) -> list[FigureSource]:
+    """Where each figure of the text comes from: the first cell that gives it, rounded as it
+    is written. A figure from the question or the number of rows has no cell."""
+    sources = []
+    for found in _cited(text, language):
+        cells = (
+            (row, column)
+            for row, values in enumerate(rows)
+            for column, cell in enumerate(values)
+            if _from_cell(found, cell)
+        )
+        sources.append(FigureSource(found.start, found.end, found.text, *next(cells, (None, None))))
+    return sources
 
 
 def _unsupported(text: str, language: Language, permitted: set[Decimal]) -> list[str]:

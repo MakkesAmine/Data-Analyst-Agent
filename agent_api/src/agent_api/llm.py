@@ -11,6 +11,7 @@ import sys
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Literal
 
 import groq
 from langchain_core.language_models import BaseChatModel
@@ -21,11 +22,46 @@ DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 # Ollama otherwise loads a model with its full context (262,144 tokens for qwen3.5): 14 GB,
 # mostly on the CPU. 16,384 tokens keep qwen3.5:4b entirely on a 6 GB GPU (measured 05/12/2026).
 DEFAULT_OLLAMA_NUM_CTX = 16384
+# A call longer than this fails instead of waiting: on 05/12/2026 a stuck Ollama held an
+# evaluation for almost two hours. The slowest normal call measured took 55 s (qwen3.5:4b,
+# thinking on).
+DEFAULT_OLLAMA_TIMEOUT_S = 300.0
+# The longest answer a step needs (a query, an explanation) is a few hundred tokens. Without a
+# limit, a model that loops writes until its context is full and on: qwen2.5-coder wrote for
+# 33 minutes on 05/12/2026 (the time limit above counts between two tokens, not in total).
+DEFAULT_OLLAMA_NUM_PREDICT = 1024
 FALLBACK_ERRORS: tuple[type[BaseException], ...] = (
     groq.RateLimitError,
     groq.AuthenticationError,
     groq.PermissionDeniedError,
 )
+
+
+def errors_in(error: BaseException) -> list[BaseException]:
+    """The error, the errors it was raised from, and those inside exception groups."""
+    found, queue = [], [error]
+    while queue:
+        current = queue.pop()
+        if current in found:
+            continue
+        found.append(current)
+        if isinstance(current, BaseExceptionGroup):
+            queue.extend(current.exceptions)
+        queue.extend(cause for cause in (current.__cause__, current.__context__) if cause)
+    return found
+
+
+def rate_limit_error(error: BaseException) -> groq.RateLimitError | None:
+    """The rate-limit error found in error, its causes or its groups."""
+    return next((e for e in errors_in(error) if isinstance(e, groq.RateLimitError)), None)
+
+
+def rate_limit_kind(error: BaseException) -> Literal["minute", "day"] | None:
+    """Which limit the provider reached: per minute (wait) or per day (stop), or None."""
+    limit = rate_limit_error(error)
+    if limit is None:
+        return None
+    return "day" if "per day" in str(limit).lower() else "minute"
 
 
 def parse_spec(spec: str) -> tuple[str, str]:
@@ -74,12 +110,16 @@ def make_chat_model(
         # Thinking off by default: qwen3.5:4b took 55 s instead of 0.4 s for the same query.
         # Models without a thinking mode accept the setting and ignore it.
         think = os.environ.get("OLLAMA_THINK", "off").strip().lower() == "on"
+        timeout = float(os.environ.get("OLLAMA_TIMEOUT_S", DEFAULT_OLLAMA_TIMEOUT_S))
+        num_predict = int(os.environ.get("OLLAMA_NUM_PREDICT", DEFAULT_OLLAMA_NUM_PREDICT))
         return ChatOllama(
             model=model,
             base_url=base_url,
             temperature=temperature,
             num_ctx=num_ctx,
             reasoning=think,
+            num_predict=num_predict,
+            client_kwargs={"timeout": timeout},  # passed to httpx
         )
 
     from langchain_groq import ChatGroq

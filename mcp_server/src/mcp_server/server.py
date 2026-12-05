@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 
 from mcp_server import catalog
 from mcp_server.catalog import TableDescription, TableInfo, UnknownObjectError, ValueCount
+from mcp_server.config import LogLevel
 from mcp_server.db import MAX_ROWS_CAP, QueryFailed, QueryResult, run_readonly
 from mcp_server.sql_guard import UnsafeSQLError, check_sql
 
@@ -67,9 +68,17 @@ async def _in_thread[T](function: Callable[..., T], *args: object, **kwargs: obj
         raise ToolError(str(error)) from error
 
 
-def build_server(pool: ConnectionPool, *, host: str = "127.0.0.1", port: int = 8765) -> FastMCP:
+def build_server(
+    pool: ConnectionPool,
+    *,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    log_level: LogLevel = "INFO",
+) -> FastMCP:
     """The data-analyst server; host and port are only used by the HTTP transport."""
-    server = FastMCP(SERVER_NAME, instructions=INSTRUCTIONS, host=host, port=port)
+    server = FastMCP(
+        SERVER_NAME, instructions=INSTRUCTIONS, host=host, port=port, log_level=log_level
+    )
 
     @server.tool(annotations=READ_ONLY)
     async def list_tables(

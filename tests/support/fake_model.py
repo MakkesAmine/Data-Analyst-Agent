@@ -14,11 +14,12 @@ from pydantic import Field, SkipValidation
 class ScriptedModel(BaseChatModel):
     """Gives its answers in order and keeps every list of messages it received.
 
-    One call too many fails the test: the model has no answer left for it.
+    One call too many fails the test: the model has no answer left for it. An exception among
+    the answers is raised instead, like a provider error (a rate limit, for example).
     """
 
     # Not validated: AIMessage's own validator fails on a plain string inside the union.
-    answers: SkipValidation[list[AIMessage | str]]
+    answers: SkipValidation[list[AIMessage | str | Exception]]
     calls: list[list[BaseMessage]] = Field(default_factory=list)
 
     @property
@@ -37,6 +38,8 @@ class ScriptedModel(BaseChatModel):
         if number > len(self.answers):
             raise AssertionError(f"the scripted model has no answer for call {number}")
         answer = self.answers[number - 1]
+        if isinstance(answer, Exception):
+            raise answer
         message = AIMessage(answer) if isinstance(answer, str) else answer.model_copy()
         return ChatResult(generations=[ChatGeneration(message=message)])
 

@@ -2,7 +2,12 @@
 
 from decimal import Decimal
 
-from agent_api.figures import cited_numbers, unsupported_numbers, without_unsupported
+from agent_api.figures import (
+    cited_numbers,
+    figure_sources,
+    unsupported_numbers,
+    without_unsupported,
+)
 
 NBSP, NARROW_NBSP = " ", " "
 STATES = [["SP", 41746], ["RJ", 12852], ["MG", 11635]]
@@ -20,6 +25,14 @@ def test_french_formats():
 def test_french_thousands_with_a_space_or_a_dot():
     values = [value for _, value in cited_numbers("1 234 567 clients et 96.478 avis", "fr")]
     assert values == [Decimal("1234567"), Decimal("96478")]
+
+
+def test_french_text_with_a_decimal_point():
+    # Models often copy a value from the rows as it is, with its decimal point.
+    text = "Le premier arrive en tête avec 249640.7. Le second a 3.14 de moyenne."
+    values = [value for _, value in cited_numbers(text, "fr")]
+    assert values == [Decimal("249640.7"), Decimal("3.14")]
+    assert unsupported_numbers(text, "fr", [["a", 249640.7], ["b", 3.14]], "") == []
 
 
 def test_english_formats():
@@ -88,3 +101,23 @@ def test_without_unsupported():
 def test_a_correct_text_is_unchanged():
     text = "SP a 41 746 clients.\nC'est le premier État."
     assert without_unsupported(text, "fr", STATES, "") == text
+
+
+def test_each_figure_points_to_the_cell_it_comes_from():
+    text = "SP compte 41 746 clients et RJ 12 852 ; ensemble, 3 États."
+    found = figure_sources(text, "fr", STATES)
+    assert [(item.text, item.row, item.column) for item in found] == [
+        ("41 746", 0, 1),
+        ("12 852", 1, 1),
+        ("3", None, None),  # the number of rows, not a cell
+    ]
+    assert all(text[item.start : item.end] == item.text for item in found)
+
+
+def test_a_rounded_figure_or_a_percentage_finds_its_cell():
+    rows = [["credit_card", 163.3214], ["voucher", 0.125]]
+    found = figure_sources("163.32 on average; 12.5% of payments.", "en", rows)
+    assert [(item.text, item.row, item.column) for item in found] == [
+        ("163.32", 0, 1),
+        ("12.5%", 1, 1),
+    ]

@@ -4,6 +4,9 @@ version = "0.1.0"
 description = "BIRD Mini-Dev and French test-set evaluation, tracked in MLflow."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "agent-api",
+    "loaders",
+    "mcp-server",
     "mlflow-skinny",
     "huggingface-hub",
     "psycopg[binary]",

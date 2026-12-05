@@ -5,6 +5,7 @@
   uv run python -m mcp_server --transport http    streamable HTTP on http://127.0.0.1:8765/mcp
 
 With stdio, the client starts the server and talks to it on stdin and stdout: logs go to stderr.
+MCP_LOG_LEVEL=WARNING keeps only the warnings (default INFO: one line per request).
 """
 
 from __future__ import annotations
@@ -46,7 +47,12 @@ def main(argv: Sequence[str] | None = None) -> None:
                 f"PostgreSQL is not reachable at {settings.pg_host}:{settings.pg_port}"
                 f" (database {settings.mcp_database}): start it with `docker compose up -d db`"
             ) from None
-        server = build_server(pool, host=settings.mcp_host, port=settings.mcp_port)
+        server = build_server(
+            pool,
+            host=settings.mcp_host,
+            port=settings.mcp_port,
+            log_level=settings.mcp_log_level,
+        )
         server.run("streamable-http" if args.transport == "http" else "stdio")
     finally:
         pool.close()

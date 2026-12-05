@@ -1,6 +1,13 @@
 """Tests for the chart choice and the Vega-Lite specs (no model, no database)."""
 
-from agent_api.charts import ChartChoice, build_chart, column_kinds, rule_choice, validate_choice
+from agent_api.charts import (
+    BAR_MAX_ROWS,
+    ChartChoice,
+    build_chart,
+    column_kinds,
+    rule_choice,
+    validate_choice,
+)
 
 MONTHS = (["month", "orders"], [["2017-01", 800], ["2017-02", 1780], ["2017-03", 2682]])
 STATES = (
@@ -108,3 +115,21 @@ def test_number_and_table_have_no_spec():
     number = build_chart(ChartChoice(kind="number", y="total"), ["total"], [[5]])
     assert (number.kind, number.y, number.spec) == ("number", "total", None)
     assert build_chart(ChartChoice(kind="table"), *STATES).spec is None
+
+
+def test_validate_choice_refuses_more_bars_than_the_rules_allow():
+    """The rules draw bars up to BAR_MAX_ROWS; the model's choice gets the same limit."""
+    columns = ["seller_id", "revenue"]
+    many = [[f"s{i}", 1000 - i] for i in range(BAR_MAX_ROWS + 1)]
+    bar = ChartChoice(kind="bar", x="seller_id", y="revenue")
+    assert validate_choice(bar, columns, many[:BAR_MAX_ROWS]) == bar
+    assert validate_choice(bar, columns, many) is None
+    assert rule_choice(columns, many) == ChartChoice(kind="table")
+
+
+def test_a_scatter_plot_uses_the_vega_lite_point_mark():
+    """Vega-Lite has no "scatter" mark: the spec would not draw."""
+    columns, rows = ["price", "freight"], [[10.5, 2.0], [99.9, 15.3]]
+    spec = build_chart(ChartChoice(kind="scatter", x="price", y="freight"), columns, rows).spec
+    assert spec["mark"] == "point"
+    assert spec["encoding"]["x"]["type"] == "quantitative"

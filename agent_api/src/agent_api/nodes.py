@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from agent_api.charts import ChartChoice, build_chart, column_kinds, rule_choice, validate_choice
 from agent_api.database import EXPLORE_TOOLS, schema_text, short_description
-from agent_api.figures import unsupported_numbers, without_unsupported
+from agent_api.figures import FIXED_SENTENCE, unsupported_numbers, without_unsupported
 from agent_api.llm import with_rotation
 from agent_api.prompts import load_prompt
 from agent_api.state import (
@@ -411,7 +411,8 @@ async def choose_chart(state: AgentState, runtime: Runtime[AgentContext]) -> Upd
 
 async def explain(state: AgentState, runtime: Runtime[AgentContext]) -> Update:
     """2 to 4 sentences on the first 50 rows. A number that is not in the result gets the
-    explanation written again once; then the sentences that still cite one are removed."""
+    explanation written again once; then the sentences that still cite one are removed. An
+    empty text (a model that gave its reasoning only) becomes a fixed sentence."""
     result = state["result"] or {}
     columns, shown = result.get("columns", []), result.get("rows", [])[:MODEL_ROWS]
     row_count = result.get("row_count", 0)
@@ -448,7 +449,10 @@ async def explain(state: AgentState, runtime: Runtime[AgentContext]) -> Update:
             permitted_question,
             row_count=row_count,
         )
-    return {"explanation": text, "stats": (_stats(state) + stats).model_dump()}
+    return {
+        "explanation": text or FIXED_SENTENCE[language],
+        "stats": (_stats(state) + stats).model_dump(),
+    }
 
 
 async def finish(state: AgentState) -> Update:

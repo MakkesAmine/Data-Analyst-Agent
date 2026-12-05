@@ -13,7 +13,6 @@ dependencies = [
     "langchain-mcp-adapters",
     "fastapi",
     "uvicorn[standard]",
-    "sse-starlette",
     "pydantic-settings",
 ]
 

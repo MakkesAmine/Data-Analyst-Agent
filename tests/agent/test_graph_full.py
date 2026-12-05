@@ -188,6 +188,15 @@ async def test_numbers_of_the_original_question_are_allowed(ro_pool):
 
 
 @pytest.mark.db
+async def test_an_empty_explanation_becomes_the_fixed_sentence(ro_pool):
+    """gpt-oss-20b sometimes gives its reasoning only: the text left is empty."""
+    answers = [understood(), TABLES, STATES_SQL, BAR, "   "]
+    answer, _ = await run(ro_pool, answers)
+    assert answer.status == "answered"
+    assert answer.explanation == "Les chiffres sont dans le tableau."
+
+
+@pytest.mark.db
 async def test_explanation_of_a_truncated_result(ro_pool, monkeypatch):
     monkeypatch.setattr(nodes, "QUERY_MAX_ROWS", 1)
     answers = [understood(), TABLES, STATES_SQL, BAR, "SP arrive en tête."]

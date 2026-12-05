@@ -136,14 +136,23 @@ def test_every_prompt_loads():
         "choose_chart",
         "explain",
     }
-    assert PROMPT_VERSIONS == dict.fromkeys(names, 1)
+    versions = dict.fromkeys(names, 1) | dict.fromkeys(
+        ("explain", "understand", "understand_and_choose"), 2
+    )
+    assert PROMPT_VERSIONS == versions
     for name in names:
         prompt = load_prompt(name)
-        assert (prompt.name, prompt.version) == (name, 1)
+        assert (prompt.name, prompt.version) == (name, versions[name])
         identifiers = prompt.template.get_identifiers()
         assert "question" in identifiers
         text = prompt.render(**dict.fromkeys(identifiers, "VALUE"))
         assert "$" not in text
+
+
+def test_explain_forbids_an_invented_unit():
+    # Found in the real trial: amounts in Brazilian reais explained in euros.
+    text = load_prompt("explain").template.template
+    assert "Never add a currency or a unit" in text
 
 
 def test_render_needs_every_value():

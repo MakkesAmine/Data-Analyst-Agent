@@ -13,18 +13,27 @@ question goes straight to finish.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import time
+from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
+from pydantic import BaseModel
 
 from agent_api import nodes
 from agent_api.state import AgentAnswer, AgentContext, AgentState, Clarification
 
-__all__ = ["AgentContext", "answer_clarification", "ask", "build_graph"]
+__all__ = [
+    "AgentContext",
+    "StepDone",
+    "answer_clarification",
+    "ask",
+    "build_graph",
+    "stream_question",
+]
 
 
 def build_graph(*, checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
@@ -102,3 +111,38 @@ async def answer_clarification(
         Command(resume=choice), {"configurable": {"thread_id": thread_id}}, context=context
     )
     return _outcome(values)
+
+
+class StepDone(BaseModel):
+    """A step of the graph has ended, `seconds` after the one before it."""
+
+    step: str
+    seconds: float
+
+
+async def stream_question(
+    graph: CompiledStateGraph,
+    payload: Mapping[str, Any] | Command,
+    *,
+    context: AgentContext,
+    thread_id: str,
+) -> AsyncIterator[StepDone | AgentAnswer | Clarification]:
+    """Run the graph until it ends or pauses: a StepDone for each step, then the answer or
+    the clarification. The payload is a new question ({"question": ...}) or the user's choice
+    (Command(resume=choice)); the graph needs a checkpointer."""
+    config = {"configurable": {"thread_id": thread_id}}
+    paused: Clarification | None = None
+    last = time.perf_counter()
+    async for update in graph.astream(payload, config, context=context, stream_mode="updates"):
+        for step, change in update.items():
+            if step == "__interrupt__":
+                paused = Clarification(**change[0].value)
+                continue
+            now = time.perf_counter()
+            yield StepDone(step=step, seconds=round(now - last, 3))
+            last = now
+    if paused is not None:
+        yield paused
+        return
+    state = await graph.aget_state(config)
+    yield AgentAnswer.from_state(state.values)

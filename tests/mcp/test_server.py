@@ -150,3 +150,20 @@ async def test_stdio_command_end_to_end(mcp_db):
             "run_readonly_query", {"sql": "SELECT count(*) AS n FROM orders"}
         )
         assert result.structuredContent["rows"] == [[3]]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("level", "logged"), [("INFO", True), ("WARNING", False)])
+async def test_stdio_log_level(mcp_db, tmp_path, level, logged):
+    """MCP_LOG_LEVEL decides whether the server writes a line for each request."""
+    env = {"MCP_DATABASE": mcp_db, "MCP_LOG_LEVEL": level}
+    params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server"], env=env)
+    with (tmp_path / "stderr.txt").open("w", encoding="utf-8") as errlog:
+        async with (
+            stdio_client(params, errlog=errlog) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            await session.list_tools()
+    written = (tmp_path / "stderr.txt").read_text(encoding="utf-8")
+    assert ("Processing request" in written) is logged

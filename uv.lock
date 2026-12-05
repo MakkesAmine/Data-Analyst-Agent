@@ -25,7 +25,6 @@ dependencies = [
     { name = "langgraph-checkpoint-postgres" },
     { name = "mcp-server" },
     { name = "pydantic-settings" },
-    { name = "sse-starlette" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -40,7 +39,6 @@ requires-dist = [
     { name = "langgraph-checkpoint-postgres" },
     { name = "mcp-server", editable = "mcp_server" },
     { name = "pydantic-settings" },
-    { name = "sse-starlette" },
     { name = "uvicorn", extras = ["standard"] },
 ]
 
@@ -334,7 +332,10 @@ name = "evaluation"
 version = "0.1.0"
 source = { editable = "evaluation" }
 dependencies = [
+    { name = "agent-api" },
     { name = "huggingface-hub" },
+    { name = "loaders" },
+    { name = "mcp-server" },
     { name = "mlflow-skinny" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
@@ -342,7 +343,10 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agent-api", editable = "agent_api" },
     { name = "huggingface-hub" },
+    { name = "loaders", editable = "loaders" },
+    { name = "mcp-server", editable = "mcp_server" },
     { name = "mlflow-skinny" },
     { name = "psycopg", extras = ["binary"] },
     { name = "pydantic-settings" },

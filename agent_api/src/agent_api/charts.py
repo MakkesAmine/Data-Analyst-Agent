@@ -76,6 +76,8 @@ def validate_choice(
         return None
     if choice.x is None or choice.y is None or choice.x == choice.y:
         return None
+    if choice.kind == "bar" and len(rows) > BAR_MAX_ROWS:
+        return None  # unreadable: the rules fall back to the table, as they would themselves
     x_kinds, y_kinds = _ACCEPTS[choice.kind]
     if kinds[choice.x] in x_kinds and kinds[choice.y] in y_kinds:
         return ChartChoice(kind=choice.kind, x=choice.x, y=choice.y)
@@ -122,7 +124,7 @@ def build_chart(
     spec = {
         "$schema": VEGA_LITE_SCHEMA,
         "data": {"values": [dict(zip(columns, row, strict=True)) for row in rows]},
-        "mark": choice.kind,
+        "mark": "point" if choice.kind == "scatter" else choice.kind,  # Vega-Lite's name
         "encoding": {"x": x, "y": y, "tooltip": tooltip},
     }
     return Chart(**choice.model_dump(), spec=spec)

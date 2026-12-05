@@ -1,4 +1,7 @@
-"""Tests for the chat-model factory (no network calls)."""
+"""Tests for the chat-model factory (no call to a real provider)."""
+
+import asyncio
+import time
 
 import groq
 import httpx
@@ -71,19 +74,27 @@ def test_make_chat_model_types():
 
 
 def test_ollama_defaults_fit_a_small_gpu(monkeypatch):
+    monkeypatch.delenv("OLLAMA_NUM_PREDICT", raising=False)
     monkeypatch.delenv("OLLAMA_NUM_CTX", raising=False)
     monkeypatch.delenv("OLLAMA_THINK", raising=False)
+    monkeypatch.delenv("OLLAMA_TIMEOUT_S", raising=False)
     model = llm.make_chat_model("ollama:qwen3.5:4b")
     assert model.num_ctx == llm.DEFAULT_OLLAMA_NUM_CTX
     assert model.reasoning is False
+    assert model.client_kwargs["timeout"] == llm.DEFAULT_OLLAMA_TIMEOUT_S
+    # A model that loops would otherwise write until its whole context is full, and on:
+    # on 05/12/2026 qwen2.5-coder wrote for 33 minutes.
+    assert model.num_predict == llm.DEFAULT_OLLAMA_NUM_PREDICT
 
 
 def test_ollama_settings_from_env(monkeypatch):
     monkeypatch.setenv("OLLAMA_NUM_CTX", "8192")
     monkeypatch.setenv("OLLAMA_THINK", "on")
+    monkeypatch.setenv("OLLAMA_NUM_PREDICT", "512")
     model = llm.make_chat_model("ollama:qwen3.5:4b")
     assert model.num_ctx == 8192
     assert model.reasoning is True
+    assert model.num_predict == 512
 
 
 def test_build_models_order(monkeypatch):
@@ -117,3 +128,28 @@ def test_rotation_does_not_hide_other_errors():
     chain = llm.with_rotation([RunnableLambda(broken), RunnableLambda(lambda _: "ok")])
     with pytest.raises(ValueError, match="bad prompt"):
         chain.invoke("question")
+
+
+async def test_a_silent_ollama_server_is_given_up(monkeypatch):
+    """A stuck Ollama made an evaluation wait for hours: a call now has a time limit."""
+    stop = asyncio.Event()
+
+    async def never_answers(reader, writer):
+        await stop.wait()
+        writer.close()
+
+    server = await asyncio.start_server(never_answers, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    monkeypatch.setenv("OLLAMA_BASE_URL", f"http://127.0.0.1:{port}")
+    monkeypatch.setenv("OLLAMA_TIMEOUT_S", "0.5")
+    model = llm.make_chat_model("ollama:qwen2.5-coder:7b")
+    started = time.perf_counter()
+    try:
+        with pytest.raises(httpx.TimeoutException):
+            # Bounded here too: without a limit in the client, the call would wait forever.
+            await asyncio.wait_for(model.ainvoke("hello"), timeout=10)
+    finally:
+        stop.set()
+        server.close()
+        await server.wait_closed()
+    assert time.perf_counter() - started < 5
