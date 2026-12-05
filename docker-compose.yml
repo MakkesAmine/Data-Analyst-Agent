@@ -1,0 +1,28 @@
+name: data-analyst-agent
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?set PG_ADMIN_PASSWORD in .env}
+      # Read by db/init/10_roles.sh when the data volume is created.
+      ANALYST_RO_PASSWORD: ${ANALYST_RO_PASSWORD:?set ANALYST_RO_PASSWORD in .env}
+    ports:
+      # Bound to this machine only: the database is never reachable from the network.
+      - "127.0.0.1:${PG_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Scripts run once, in name order, the first time the volume is empty.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    # Parallel queries on the larger BIRD tables need more than Docker's 64 MB default.
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

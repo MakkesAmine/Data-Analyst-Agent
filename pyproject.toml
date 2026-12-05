@@ -1,0 +1,43 @@
+[project]
+name = "data-analyst-agent"
+version = "0.1.0"
+description = "LangGraph agent that answers natural-language questions over PostgreSQL with read-only SQL, tools served through MCP."
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+dependencies = ["mcp-server", "agent-api", "evaluation", "loaders"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "ruff", "pre-commit"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["mcp_server", "agent_api", "evaluation", "loaders"]
+
+[tool.uv.sources]
+mcp-server = { workspace = true }
+agent-api = { workspace = true }
+evaluation = { workspace = true }
+loaders = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+# The workspace packages, so imports are grouped the same way in every file.
+known-first-party = ["mcp_server", "agent_api", "evaluation", "loaders"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--import-mode=importlib"
+markers = [
+    "db: needs the PostgreSQL container (docker compose up -d db)",
+    "bird: needs the BIRD databases loaded",
+]

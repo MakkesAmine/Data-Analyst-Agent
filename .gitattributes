@@ -1,0 +1,11 @@
+# Normalize text files to LF (Docker init scripts break with CRLF)
+* text=auto eol=lf
+
+# Windows scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.zip binary

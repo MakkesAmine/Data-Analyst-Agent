@@ -1,0 +1,14 @@
+# Checks run on every commit (install once with: uv run pre-commit install)
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: check-commit
+        name: refuse private notes, secrets, data and personal info
+        entry: uv run python scripts/check_commit.py
+        language: system
+        pass_filenames: true

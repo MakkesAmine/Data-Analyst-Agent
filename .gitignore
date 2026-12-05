@@ -1,0 +1,31 @@
+# Secrets: only the template is versioned
+.env
+.env.*
+!.env.example
+
+# Datasets are downloaded by scripts, never committed
+data/
+*.zip
+*.csv
+*.dump
+*.sqlite
+
+# Private working notes: only the README is published
+*.md
+!README.md
+
+# Evaluation outputs
+mlruns/
+mlartifacts/
+evaluation/results/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
