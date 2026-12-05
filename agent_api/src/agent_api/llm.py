@@ -1,0 +1,145 @@
+"""Chat-model factory.
+
+A model is named by a spec "<provider>:<model>", for example
+"groq:openai/gpt-oss-120b" or "ollama:qwen2.5-coder:7b".
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import groq
+from langchain_core.language_models import BaseChatModel
+from langchain_core.runnables import Runnable
+
+PROVIDERS = ("ollama", "groq")
+DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
+# Ollama otherwise loads a model with its full context (262,144 tokens for qwen3.5): 14 GB,
+# mostly on the CPU. 16,384 tokens keep qwen3.5:4b entirely on a 6 GB GPU (measured 05/12/2026).
+DEFAULT_OLLAMA_NUM_CTX = 16384
+FALLBACK_ERRORS: tuple[type[BaseException], ...] = (
+    groq.RateLimitError,
+    groq.AuthenticationError,
+    groq.PermissionDeniedError,
+)
+
+
+def parse_spec(spec: str) -> tuple[str, str]:
+    """Split "<provider>:<model>" at the first colon (Ollama tags contain colons too)."""
+    provider, separator, model = spec.partition(":")
+    if not separator or not model:
+        raise ValueError(f"model spec must look like 'provider:model', got {spec!r}")
+    if provider not in PROVIDERS:
+        raise ValueError(f"unknown provider {provider!r}; expected one of {PROVIDERS}")
+    return provider, model
+
+
+def groq_api_keys(env: Mapping[str, str] | None = None) -> list[str]:
+    env = os.environ if env is None else env
+    names = ["GROQ_API_KEY"]
+    index = 2
+    while f"GROQ_API_KEY{index}" in env:
+        names.append(f"GROQ_API_KEY{index}")
+        index += 1
+    return [env[name].strip() for name in names if env.get(name, "").strip()]
+
+
+def plan_attempts(specs: Sequence[str], n_groq_keys: int) -> list[tuple[str, int | None]]:
+    attempts: list[tuple[str, int | None]] = []
+    for spec in specs:
+        provider, _ = parse_spec(spec)
+        if provider == "groq":
+            if n_groq_keys == 0:
+                raise ValueError(f"{spec} needs GROQ_API_KEY in .env")
+            attempts.extend((spec, key_index) for key_index in range(n_groq_keys))
+        else:
+            attempts.append((spec, None))
+    return attempts
+
+
+def make_chat_model(
+    spec: str, *, api_key: str | None = None, temperature: float = 0.0
+) -> BaseChatModel:
+    """Build one chat model."""
+    provider, model = parse_spec(spec)
+    if provider == "ollama":
+        from langchain_ollama import ChatOllama
+
+        base_url = os.environ.get("OLLAMA_BASE_URL", DEFAULT_OLLAMA_URL)
+        num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", DEFAULT_OLLAMA_NUM_CTX))
+        # Thinking off by default: qwen3.5:4b took 55 s instead of 0.4 s for the same query.
+        # Models without a thinking mode accept the setting and ignore it.
+        think = os.environ.get("OLLAMA_THINK", "off").strip().lower() == "on"
+        return ChatOllama(
+            model=model,
+            base_url=base_url,
+            temperature=temperature,
+            num_ctx=num_ctx,
+            reasoning=think,
+        )
+
+    from langchain_groq import ChatGroq
+
+    key = api_key or next(iter(groq_api_keys()), None)
+    if not key:
+        raise ValueError(f"{spec} needs GROQ_API_KEY in .env")
+    return ChatGroq(model=model, api_key=key, temperature=temperature, max_retries=0)
+
+
+def with_rotation(models: Sequence[Runnable]) -> Runnable:
+    if not models:
+        raise ValueError("at least one model is required")
+    first, *rest = models
+    if not rest:
+        return first
+    return first.with_fallbacks(rest, exceptions_to_handle=FALLBACK_ERRORS)
+
+
+def build_chat_model(primary: str, fallbacks: Sequence[str] = ()) -> Runnable:
+    keys = groq_api_keys()
+    models = [
+        make_chat_model(spec, api_key=keys[key_index] if key_index is not None else None)
+        for spec, key_index in plan_attempts([primary, *fallbacks], len(keys))
+    ]
+    return with_rotation(models)
+
+
+def _ping(spec: str) -> int:
+    """Send a tiny prompt to check that the model answers. Never prints a key."""
+    provider, _ = parse_spec(spec)
+    keys = groq_api_keys() if provider == "groq" else [None]
+    if provider == "groq" and not keys:
+        print("no GROQ_API_KEY in .env")
+        return 1
+    failures = 0
+    for number, key in enumerate(keys, start=1):
+        label = f"key {number}" if provider == "groq" else "local"
+        started = time.perf_counter()
+        try:
+            reply = make_chat_model(spec, api_key=key).invoke("Reply with one word: pong")
+            seconds = time.perf_counter() - started
+            text = str(reply.content).strip().replace("\n", " ")[:40]
+            print(f"{spec} [{label}]: OK in {seconds:.1f}s -> {text!r}")
+        except Exception as error:
+            failures += 1
+            print(f"{spec} [{label}]: FAILED ({type(error).__name__}: {str(error)[:120]})")
+    return 1 if failures else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 2 or args[0] != "ping":
+        print("usage: python -m agent_api.llm ping <provider:model>")
+        return 2
+    from dotenv import load_dotenv
+
+    load_dotenv(Path.cwd() / ".env")
+    return _ping(args[1])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
