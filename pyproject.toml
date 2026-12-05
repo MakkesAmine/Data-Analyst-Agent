@@ -37,6 +37,8 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--import-mode=importlib"
+# Lets tests import shared helpers: from support.mini_olist import ...
+pythonpath = ["tests"]
 markers = [
     "db: needs the PostgreSQL container (docker compose up -d db)",
     "bird: needs the BIRD databases loaded",

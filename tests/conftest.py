@@ -110,3 +110,41 @@ def bird_meta_db(require_db, tmp_path_factory):
     report = bird.apply_metadata(extract_dir, dsn)
     yield BirdMetaDb(dsn, readonly_dsn(BIRD_TEST_DB), extract_dir, report)
     _drop_database(BIRD_TEST_DB)
+
+
+MCP_TEST_DB = "mcp_test"
+
+
+@pytest.fixture(scope="session")
+def mcp_db(require_db, tmp_path_factory):
+    """A throwaway mcp_test database loaded with the synthetic mini Olist; returns its name."""
+    from support.mini_olist import write_mini_olist
+
+    from loaders import olist
+
+    _drop_database(MCP_TEST_DB, create=True)
+    olist.load_olist(write_mini_olist(tmp_path_factory.mktemp("olist")), admin_dsn(MCP_TEST_DB))
+    yield MCP_TEST_DB
+    _drop_database(MCP_TEST_DB)
+
+
+@pytest.fixture(scope="session")
+def ro_pool(mcp_db):
+    """A pool of analyst_ro connections to mcp_test, built the way the MCP server builds it."""
+    from mcp_server.config import ServerSettings
+    from mcp_server.db import make_pool
+
+    pool = make_pool(ServerSettings(mcp_database=mcp_db))
+    yield pool
+    pool.close()
+
+
+@pytest.fixture(scope="session")
+def bird_ro_pool(bird_meta_db):
+    """A pool of analyst_ro connections to bird_test, which has scopes and mixed-case names."""
+    from mcp_server.config import ServerSettings
+    from mcp_server.db import make_pool
+
+    pool = make_pool(ServerSettings(mcp_database=BIRD_TEST_DB))
+    yield pool
+    pool.close()

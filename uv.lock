@@ -899,6 +899,7 @@ dependencies = [
     { name = "mcp" },
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg-pool" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "sqlglot" },
 ]
@@ -908,6 +909,7 @@ requires-dist = [
     { name = "mcp" },
     { name = "psycopg", extras = ["binary"] },
     { name = "psycopg-pool" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "sqlglot" },
 ]
