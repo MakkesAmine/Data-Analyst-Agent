@@ -248,6 +248,30 @@ def test_readonly_role_can_read_loaded_tables(mini_folder, test_dsn):
 
 
 @pytest.mark.db
+def test_every_olist_column_has_a_comment(mini_folder, test_dsn):
+    olist.load_olist(mini_folder, test_dsn)
+    tables = list(olist.OLIST_TABLES)
+    tables_without = query(
+        test_dsn,
+        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE n.nspname = 'public' AND c.relname = ANY(%s)"
+        " AND obj_description(c.oid, 'pg_class') IS NULL",
+        (tables,),
+    )
+    columns = query(
+        test_dsn,
+        "SELECT c.relname, a.attname, col_description(c.oid, a.attnum)"
+        " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped"
+        " WHERE n.nspname = 'public' AND c.relname = ANY(%s)",
+        (tables,),
+    )
+    assert tables_without == []
+    assert len(columns) == 52
+    assert [(t, c) for t, c, comment in columns if not comment] == []
+
+
+@pytest.mark.db
 def test_unexpected_header_gives_clear_error(mini_folder, test_dsn):
     path = mini_folder / olist.CSV_FILES["sellers"]
     path.write_text("seller_id,zip,city,state\ns1,13023,campinas,SP\n", encoding="utf-8")

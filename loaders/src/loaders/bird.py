@@ -4,6 +4,7 @@ Usage, from the project root, in this order:
   uv run python -m loaders.bird questions   download the 500 questions and check their SHA-256
   uv run python -m loaders.bird extract     check the archive, keep only what the project uses
   uv run python -m loaders.bird load        check the dump, then load it into the bird database
+  uv run python -m loaders.bird describe    store column descriptions and table scopes (load too)
   uv run python -m loaders.bird check       run the 500 reference queries as analyst_ro
 
 Sources (CC BY-SA 4.0): the questions come from Hugging Face (birdsql/bird_mini_dev), the
@@ -13,7 +14,9 @@ do not overlap (checked on 05/12/2026).
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import re
 import secrets
@@ -26,8 +29,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 import psycopg
+from psycopg import sql
 
-from loaders.settings import PROJECT_ROOT, Settings, admin_dsn, readonly_dsn
+from loaders.settings import PROJECT_ROOT, READONLY_ROLE, Settings, admin_dsn, readonly_dsn
 
 QUESTIONS_REPO = "birdsql/bird_mini_dev"
 QUESTIONS_FILE = "data/mini_dev_postgresql.jsonl"
@@ -68,6 +72,14 @@ class ChecksumError(Exception):
 
 class UnsafeDumpError(Exception):
     """The SQL dump contains something a plain data dump never needs."""
+
+
+@dataclass
+class MetadataReport:
+    scoped_tables: int = 0
+    comments: int = 0
+    # Columns described in a CSV but absent from the database, as "table.column".
+    unmatched: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -221,6 +233,75 @@ def load_dump(sql_path: Path, settings: Settings | None = None) -> None:
         conn.execute("VACUUM (ANALYZE)")
 
 
+def _normalized(name: str) -> str:
+    """Compare column names without case or extra spaces ("full name " matches "Full Name")."""
+    return " ".join(name.split()).lower()
+
+
+def _read_description(path: Path) -> list[dict[str, str]]:
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252")  # 4 of the 75 files are not UTF-8
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+def apply_metadata(extract_dir: Path, dsn: str) -> MetadataReport:
+    """Store BIRD's column descriptions as comments, and each table's database in meta.table_scope.
+
+    The 11 BIRD databases share the public schema; meta.table_scope tells which tables belong
+    to which database (db_id), so the agent sees only the tables of its question's database.
+    Runs in one transaction and can be run again.
+    """
+    minidev = extract_dir / PurePosixPath(TABLES_MEMBER).relative_to("minidev").parent
+    databases = json.loads((minidev / "dev_tables.json").read_text(encoding="utf-8"))
+    scope = {table.lower(): db["db_id"] for db in databases for table in db["table_names_original"]}
+    report = MetadataReport(scoped_tables=len(scope))
+    role = sql.Identifier(READONLY_ROLE)
+    with psycopg.connect(dsn) as conn:
+        conn.execute("CREATE SCHEMA IF NOT EXISTS meta")
+        conn.execute("DROP TABLE IF EXISTS meta.table_scope")
+        conn.execute(
+            "CREATE TABLE meta.table_scope (table_name text PRIMARY KEY, scope text NOT NULL)"
+        )
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO meta.table_scope VALUES (%s, %s)", scope.items())
+        conn.execute(sql.SQL("GRANT USAGE ON SCHEMA meta TO {}").format(role))
+        conn.execute(sql.SQL("GRANT SELECT ON meta.table_scope TO {}").format(role))
+
+        columns: dict[str, dict[str, tuple[str, str]]] = {}
+        for table, column in conn.execute(
+            "SELECT c.relname, a.attname FROM pg_class c"
+            " JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped"
+            " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')"
+        ):
+            columns.setdefault(table.lower(), {})[_normalized(column)] = (table, column)
+
+        for path in sorted(minidev.glob("dev_databases/*/database_description/*.csv")):
+            table_columns = columns.get(path.stem.lower(), {})
+            for row in _read_description(path):
+                name = row.get("original_column_name") or ""
+                found = table_columns.get(_normalized(name))
+                if found is None:
+                    report.unmatched.append(f"{path.stem.lower()}.{name.strip()}")
+                    continue
+                parts = (row.get("column_description"), row.get("value_description"))
+                comment = "\n".join(part.strip() for part in parts if part and part.strip())
+                if not comment:
+                    continue
+                table, column = found
+                conn.execute(
+                    sql.SQL("COMMENT ON COLUMN {} IS {}").format(
+                        sql.Identifier("public", table, column), sql.Literal(comment)
+                    )
+                )
+                report.comments += 1
+    report.unmatched.sort()
+    return report
+
+
 def read_questions(path: Path) -> list[dict]:
     with path.open(encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
@@ -244,6 +325,12 @@ def check_gold_sql(questions: Path, dsn: str) -> GoldReport:
     return report
 
 
+def _print_metadata(report: MetadataReport) -> None:
+    print(f"tables with a scope: {report.scoped_tables}, column comments: {report.comments}")
+    if report.unmatched:
+        print(f"  described but not in the database: {', '.join(report.unmatched)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     command = args[0] if len(args) == 1 else ""
@@ -259,6 +346,10 @@ def main(argv: list[str] | None = None) -> int:
         elif command == "load":
             load_dump(dump_path)
             print("bird loaded, read access granted to analyst_ro")
+            # The reload recreated the tables, and their comments with them.
+            _print_metadata(apply_metadata(EXTRACT_DIR, admin_dsn("bird")))
+        elif command == "describe":
+            _print_metadata(apply_metadata(EXTRACT_DIR, admin_dsn("bird")))
         elif command == "check":
             report = check_gold_sql(questions_path, readonly_dsn("bird"))
             print(f"executed: {report.executed}, errors: {len(report.errors)}, "
@@ -269,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  empty: {report.empty}")
             return 1 if report.errors or report.empty else 0
         else:
-            print("usage: python -m loaders.bird questions|extract|load|check")
+            print("usage: python -m loaders.bird questions|extract|load|describe|check")
             return 2
     except (ChecksumError, UnsafeDumpError) as error:
         raise SystemExit(str(error)) from error

@@ -3,6 +3,7 @@
 import hashlib
 import zipfile
 
+import psycopg
 import pytest
 
 from loaders import bird
@@ -132,3 +133,51 @@ def test_gold_sql_all_execute(require_db):
     assert report.executed == 500
     assert report.errors == [], report.messages
     assert report.empty == []
+
+
+def scope_rows(dsn):
+    with psycopg.connect(dsn) as conn:
+        return conn.execute("SELECT table_name, scope FROM meta.table_scope ORDER BY 1").fetchall()
+
+
+def column_comment(dsn, table, column):
+    with psycopg.connect(dsn) as conn:
+        return conn.execute(
+            "SELECT col_description(attrelid, attnum) FROM pg_attribute"
+            " WHERE attrelid = %s::regclass AND attname = %s",
+            (table, column),
+        ).fetchone()[0]
+
+
+@pytest.mark.db
+def test_apply_metadata_comments_and_scope(bird_meta_db):
+    dsn = bird_meta_db.dsn
+    assert column_comment(dsn, "superhero", "id") == "the unique identifier of the superhero"
+    assert column_comment(dsn, "superhero", "superhero_name") == (
+        "the name of the superhero\nmay be a nickname"
+    )
+    assert column_comment(dsn, "superhero", "Full Name") == "the full name of the superhero"
+    assert column_comment(dsn, "superhero", "height_cm") is None
+    assert column_comment(dsn, "atom", "element") == (
+        "the element of the atom\nn: nitrogen (azote, élément 7)"
+    )
+    assert scope_rows(dsn) == [
+        ("atom", "toxicology"),
+        ("hero_power", "superhero"),
+        ("superhero", "superhero"),
+    ]
+    assert bird_meta_db.report.scoped_tables == 3
+    assert bird_meta_db.report.comments == 5
+    assert scope_rows(bird_meta_db.readonly_dsn) == scope_rows(dsn)
+
+
+@pytest.mark.db
+def test_apply_metadata_reports_unmatched_columns(bird_meta_db):
+    assert bird_meta_db.report.unmatched == ["superhero.secret_identity"]
+
+
+@pytest.mark.db
+def test_apply_metadata_twice_is_stable(bird_meta_db):
+    again = bird.apply_metadata(bird_meta_db.extract_dir, bird_meta_db.dsn)
+    assert again == bird_meta_db.report
+    assert len(scope_rows(bird_meta_db.dsn)) == 3
