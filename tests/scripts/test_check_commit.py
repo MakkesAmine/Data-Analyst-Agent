@@ -71,6 +71,17 @@ def test_detects_forbidden_name_case_insensitive(tmp_path):
     assert check_commit.check_file(write(tmp_path, "b.py", "acmetric = 1"), ["Acme"]) == []
 
 
+def test_generated_lock_files_skip_the_name_check_only(tmp_path):
+    """Their base64 hashes hold any short word ("sha512-...+acme/..."): a false alarm."""
+    lock = '"integrity": "sha512-Qx9+acme/Zt=="'
+    for name in ("package-lock.json", "uv.lock"):
+        assert check_commit.check_file(write(tmp_path, name, lock), ["Acme"]) == []
+    found = check_commit.check_file(write(tmp_path, "web/package-lock.json", PERSONAL_EMAIL), [])
+    assert rules(found) == {"email"}  # the other checks still apply
+    found = check_commit.check_file(write(tmp_path, "lock.py", lock), ["Acme"])
+    assert rules(found) == {"forbidden-name"}
+
+
 def test_skips_binary_and_missing_files(tmp_path):
     png = write(tmp_path, "logo.png", b"\x89PNG\r\n\x1a\n\x00\x00" + PERSONAL_EMAIL.encode())
     assert check_commit.check_file(png, ["Acme"]) == []

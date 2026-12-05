@@ -1,0 +1,480 @@
+.answer {
+  margin-top: var(--space-4);
+}
+
+.note {
+  max-width: var(--measure);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunk);
+  border-radius: 12px;
+  font-size: var(--step-1);
+}
+
+/* The explanation, and the page's signature: its checked figures, highlighted as the
+   answer arrives, one after the other. */
+
+.prose {
+  max-width: var(--measure);
+  font-size: var(--step-1);
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.figure {
+  display: inline;
+  margin: 0 -0.05em;
+  padding: 0 0.14em;
+  border: 0;
+  border-radius: 0.25em 0.4em 0.3em 0.35em;
+  background-color: transparent;
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0.14em,
+    var(--marker) 0.14em,
+    var(--marker) calc(100% - 0.06em),
+    transparent calc(100% - 0.06em)
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: inherit;
+  cursor: pointer;
+  animation: mark 520ms var(--ease-out) both;
+  animation-delay: calc(250ms + var(--order) * 140ms);
+  transition: box-shadow 160ms var(--ease-out);
+}
+
+@keyframes mark {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+.figure:hover,
+.figure[data-lit] {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0.14em,
+    var(--marker-strong) 0.14em,
+    var(--marker-strong) calc(100% - 0.06em),
+    transparent calc(100% - 0.06em)
+  );
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--graphite);
+  font-size: 0.8125rem;
+}
+
+.swatch {
+  flex: none;
+  width: 1.4em;
+  height: 0.7em;
+  border-radius: 3px;
+  background: var(--marker);
+}
+
+.failure {
+  max-width: var(--measure);
+  margin-top: var(--space-3);
+  color: var(--error);
+  font-size: var(--step--1);
+}
+
+/* The result: a toolbar (views on the left, actions on the right) above the view. */
+
+.result {
+  margin-top: var(--space-5);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-sunk);
+  border-radius: 12px;
+}
+
+.tab {
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  color: var(--graphite);
+  font-weight: 600;
+  transition:
+    background-color 180ms var(--ease-out),
+    color 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-selected="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(24 33 43 / 0.12);
+  color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  font-size: var(--step--1);
+  font-weight: 600;
+  transition:
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+
+.action:hover {
+  border-color: var(--ink);
+}
+
+.action[data-done] {
+  border-color: var(--ultramarine);
+  color: var(--ultramarine);
+}
+
+.meta {
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  margin-top: var(--space-3);
+  animation: swap 260ms var(--ease-out) both;
+}
+
+.panel:focus-visible {
+  outline-offset: 4px;
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* The chart, drawn in: bars grow from their baseline, the line draws itself, the points
+   and the value follow. Vega names each layer's marks after it: track, bars, labels... */
+
+.chart {
+  width: 100%;
+  min-height: 9rem; /* room for a short chart while it loads, without a gap below it */
+  padding: var(--space-3) var(--space-2) var(--space-1) 0;
+}
+
+.chart > div {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.chart :global(.track_marks) path {
+  animation: fade 400ms var(--ease-out) both;
+}
+
+.chart[data-shape="bars"] :global(.bars_marks) path {
+  animation: growRight 720ms var(--ease-out) both;
+}
+
+.chart[data-shape="columns"] :global(.bars_marks) path {
+  animation: growUp 720ms var(--ease-out) both;
+}
+
+/* Vega puts each bar in its own group: the delay goes by the group's rank among the bars. */
+.chart :global(g.bars_marks:nth-child(2 of .bars_marks)) path { animation-delay: 50ms; }
+.chart :global(g.bars_marks:nth-child(3 of .bars_marks)) path { animation-delay: 100ms; }
+.chart :global(g.bars_marks:nth-child(4 of .bars_marks)) path { animation-delay: 150ms; }
+.chart :global(g.bars_marks:nth-child(5 of .bars_marks)) path { animation-delay: 200ms; }
+.chart :global(g.bars_marks:nth-child(6 of .bars_marks)) path { animation-delay: 250ms; }
+.chart :global(g.bars_marks:nth-child(7 of .bars_marks)) path { animation-delay: 300ms; }
+.chart :global(g.bars_marks:nth-child(8 of .bars_marks)) path { animation-delay: 350ms; }
+.chart :global(g.bars_marks:nth-child(n + 9 of .bars_marks)) path { animation-delay: 400ms; }
+
+.chart[data-shape="line"] :global(.line_marks) path {
+  stroke-dasharray: 10000;
+  stroke-dashoffset: 10000;
+  animation: draw 1.4s var(--ease-out) forwards;
+}
+
+.chart :global(.points_marks) path {
+  animation: fade 360ms var(--ease-out) both;
+}
+
+.chart[data-shape="line"] :global(.points_marks) path {
+  animation-delay: 700ms;
+}
+
+.chart :global(.labels_marks) text {
+  animation: fade 360ms var(--ease-out) 600ms both;
+}
+
+/* Vega places each mark with a transform attribute: a CSS transform would replace it,
+   so the marks are revealed with a clip instead. */
+@keyframes growRight {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes growUp {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* One figure as the whole answer. */
+.number {
+  padding: var(--space-4) 0 var(--space-2);
+}
+
+.big {
+  display: inline-block;
+  padding: 0 0.12em;
+  border-radius: 0.15em;
+  font-family: var(--display);
+  font-size: clamp(3rem, 8vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.big[data-lit] {
+  background: var(--marker);
+}
+
+.bigLabel {
+  margin-top: var(--space-2);
+  color: var(--graphite);
+  font-family: var(--mono);
+  font-size: var(--step--1);
+}
+
+/* The result table. */
+.tableWrap {
+  max-height: 26rem;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid #dde3e6;
+  border-radius: 12px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 0.5rem 0.85rem;
+  border-bottom: 1px solid #e8ecee;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f1f4f5;
+  border-bottom-color: #dde3e6;
+  font-family: var(--sans);
+  font-weight: 650;
+}
+
+.table tbody tr {
+  transition: background-color 120ms var(--ease-out);
+}
+
+.table tbody tr:hover > * {
+  background: #f2f4fb;
+}
+
+.table [data-num] {
+  text-align: right;
+}
+
+.table td[data-null] {
+  color: var(--graphite);
+  font-style: italic;
+}
+
+.rowNumber {
+  position: sticky;
+  left: 0;
+  width: 1%;
+  background: var(--surface);
+  color: var(--graphite);
+  font-weight: 400;
+}
+
+.table thead .rowNumber {
+  z-index: 2;
+  background: #f1f4f5;
+}
+
+.table tr[data-lit] > * {
+  background: #fbf2cc;
+}
+
+.table tr[data-lit] > .rowNumber {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.table thead th[data-lit] {
+  color: var(--ultramarine);
+  box-shadow: inset 0 -3px 0 var(--marker-strong);
+}
+
+.table td[data-lit] {
+  background: var(--marker);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  font-weight: 650;
+}
+
+.more {
+  min-height: 44px;
+  margin-top: var(--space-2);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ultramarine);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+.sql {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  overflow-x: auto;
+  background: var(--ink);
+  border-radius: 12px;
+  color: #e8ecef;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+/* What to ask next: it fills the question box. */
+.followUps {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid #e6eaec;
+}
+
+.followTitle {
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.followList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.followList li {
+  animation: rise 360ms var(--ease-out) both;
+  animation-delay: calc(500ms + var(--order) * 90ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.follow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--wash);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ultramarine-deep);
+  font-weight: 600;
+  text-align: left;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 160ms var(--ease-spring);
+}
+
+.follow:hover {
+  background: var(--surface);
+  border-color: var(--ultramarine);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure {
+    animation: none;
+  }
+}

@@ -1,0 +1,188 @@
+.composer {
+  width: 100%;
+}
+
+.box {
+  position: relative;
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+  background: var(--surface);
+  border: 1px solid #d3d9dd;
+  border-radius: 20px;
+  box-shadow: var(--shadow-3);
+  transition:
+    border-color 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out);
+}
+
+.box:focus-within {
+  border-color: var(--ultramarine);
+  box-shadow:
+    0 0 0 4px rgb(46 61 186 / 0.12),
+    var(--shadow-3);
+}
+
+/* While the agent answers, a thin line runs along the top of the box. */
+.box[data-busy]::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 18px;
+  left: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--ultramarine), var(--marker-strong), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: run 1.6s linear infinite;
+}
+
+@keyframes run {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+
+.field {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  max-height: 12rem;
+  padding: var(--space-1) 0;
+  background: transparent;
+  border: 0;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content; /* grows with the question where supported */
+}
+
+.field:focus,
+.field:focus-visible {
+  outline: none; /* the whole box shows the focus */
+}
+
+.field::placeholder {
+  color: #6b7681; /* 4.5:1 on the surface */
+}
+
+.bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+
+.help {
+  padding-bottom: var(--space-2);
+  color: var(--graphite);
+  font-size: 0.8125rem;
+}
+
+.left {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto; /* on the right, even when the help line is hidden */
+}
+
+.reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: var(--step--1);
+  font-weight: 600;
+  transition: border-color 160ms var(--ease-out);
+}
+
+.reset:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.reset:disabled {
+  color: var(--graphite);
+}
+
+.ask {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--ultramarine);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  transition:
+    background-color 160ms var(--ease-out),
+    transform 160ms var(--ease-spring);
+}
+
+.ask:hover:not(:disabled) {
+  background: var(--ultramarine-deep);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.ask:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.ask:disabled {
+  background: #c9d0d5;
+  color: #f3f5f6;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgb(255 255 255 / 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: turn 800ms linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.quota {
+  margin-top: var(--space-2);
+  padding-left: var(--space-4);
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.quota[data-empty] {
+  color: var(--error);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box[data-busy]::before {
+    animation: none;
+    background-size: 100% 100%;
+  }
+}
+
+@media (max-width: 40rem) {
+  .help {
+    display: none;
+  }
+}

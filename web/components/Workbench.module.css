@@ -1,0 +1,107 @@
+.shell {
+  display: grid;
+  grid-template-columns: minmax(16rem, 19rem) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+/* The work area: graph paper, as an analyst's notebook. */
+.main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-7) clamp(var(--space-4), 5vw, var(--space-8)) 0;
+  background-color: var(--paper);
+  background-image: radial-gradient(circle at 1px 1px, rgb(24 33 43 / 0.09) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+.main > * {
+  width: 100%;
+  max-width: 54rem;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.header {
+  animation: settle 500ms var(--ease-out) both;
+}
+
+.title {
+  font-family: var(--display);
+  font-size: clamp(2.25rem, 4.5vw, 3.25rem);
+  font-weight: 700;
+  font-stretch: 92%;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  transition: font-size 300ms var(--ease-out);
+}
+
+.main[data-started] .title {
+  font-size: var(--step-2);
+  letter-spacing: -0.015em;
+}
+
+.lede {
+  max-width: 58ch;
+  margin-top: var(--space-3);
+  color: var(--graphite);
+  font-size: var(--step-1);
+  line-height: 1.5;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.offline {
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background: #f8eced;
+  border-radius: 12px;
+  color: var(--error);
+}
+
+.conversation {
+  padding-bottom: var(--space-4);
+}
+
+/* The question box: after the suggestions at first, then docked below the conversation. */
+.dock {
+  margin-top: var(--space-6);
+  padding-bottom: var(--space-7);
+}
+
+.dock[data-started] {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  margin-top: auto;
+  padding: var(--space-4) 0 var(--space-4);
+  background: linear-gradient(to top, var(--paper) 72%, rgb(238 241 242 / 0));
+}
+
+.loadingSide {
+  background: #e4e9ec;
+  border-right: 1px solid #d3d9dd;
+}
+
+@media (max-width: 56rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .main {
+    padding: var(--space-5) var(--space-4) 0;
+  }
+
+  .loadingSide {
+    min-height: 3.5rem;
+    border-right: 0;
+    border-bottom: 1px solid #d3d9dd;
+  }
+}

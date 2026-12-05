@@ -9,7 +9,8 @@ Rules:
   too-large       files over 1,000,000 bytes
   email           e-mail addresses, except GitHub noreply and example.com
   phone           international phone numbers (+ followed by 8 to 15 digits)
-  forbidden-name  names listed in a private file kept outside the repository
+  forbidden-name  names listed in a private file kept outside the repository (not checked in
+                  generated lock files, whose base64 hashes contain any short word)
 
 The private list is read from $FORBIDDEN_NAMES_FILE, or from ../.noms_interdits.txt
 next to the repository. If it is missing, the name check is skipped with a warning.
@@ -30,6 +31,7 @@ ALLOWED_EMAIL_DOMAINS = ("users.noreply.github.com", "example.com")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
 PHONE_RE = re.compile(r"(?<![\w+])\+\d(?:[ .-]?\d){7,14}(?!\d)")
 DEFAULT_NAMES_FILE = Path(__file__).resolve().parents[1].parent / ".noms_interdits.txt"
+GENERATED_LOCKS = {"package-lock.json", "uv.lock", "pnpm-lock.yaml", "yarn.lock"}
 
 
 class Violation(NamedTuple):
@@ -88,7 +90,7 @@ def check_file(path: Path, forbidden: Sequence[str]) -> list[Violation]:
             violations.append(Violation(shown, "email", match.group(0)))
     for match in PHONE_RE.finditer(text):
         violations.append(Violation(shown, "phone", match.group(0)))
-    for forbidden_name in forbidden:
+    for forbidden_name in [] if name in GENERATED_LOCKS else forbidden:
         pattern = r"(?<!\w)" + re.escape(forbidden_name) + r"(?!\w)"
         if re.search(pattern, text, flags=re.IGNORECASE):
             violations.append(Violation(shown, "forbidden-name", forbidden_name))
