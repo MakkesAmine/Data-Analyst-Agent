@@ -51,6 +51,8 @@ class AgentState(TypedDict, total=False):
     explore: bool
     language: Language | None
     restated: str | None
+    catalog: list[dict[str, Any]]  # the tables list_tables gave, read once per question
+    clarification: dict[str, Any] | None  # a Clarification waiting for the user's choice
     tables: list[str]
     schema: str
     notes: list[str]
