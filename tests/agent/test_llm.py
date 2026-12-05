@@ -86,6 +86,22 @@ def test_ollama_settings_from_env(monkeypatch):
     assert model.reasoning is True
 
 
+def test_build_models_order(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k1")
+    monkeypatch.setenv("GROQ_API_KEY2", "k2")
+    monkeypatch.delenv("GROQ_API_KEY3", raising=False)
+    models = llm.build_models("groq:a", ["groq:b"])
+    assert [(m.model_name, m.groq_api_key.get_secret_value()) for m in models] == [
+        ("a", "k1"),
+        ("a", "k2"),
+        ("b", "k1"),
+        ("b", "k2"),
+    ]
+    local = llm.build_models("ollama:m")
+    assert len(local) == 1
+    assert isinstance(local[0], ChatOllama)
+
+
 def test_rotation_moves_on_after_rate_limit():
     def limited(_):
         raise rate_limit_error()

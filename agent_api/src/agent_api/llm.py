@@ -99,13 +99,17 @@ def with_rotation(models: Sequence[Runnable]) -> Runnable:
     return first.with_fallbacks(rest, exceptions_to_handle=FALLBACK_ERRORS)
 
 
-def build_chat_model(primary: str, fallbacks: Sequence[str] = ()) -> Runnable:
+def build_models(primary: str, fallbacks: Sequence[str] = ()) -> list[BaseChatModel]:
+    """The chat models, in the order they are tried."""
     keys = groq_api_keys()
-    models = [
+    return [
         make_chat_model(spec, api_key=keys[key_index] if key_index is not None else None)
         for spec, key_index in plan_attempts([primary, *fallbacks], len(keys))
     ]
-    return with_rotation(models)
+
+
+def build_chat_model(primary: str, fallbacks: Sequence[str] = ()) -> Runnable:
+    return with_rotation(build_models(primary, fallbacks))
 
 
 def _ping(spec: str) -> int:
