@@ -25,7 +25,7 @@ QUESTIONS = [
     "Quelles sont les 10 catégories de produits qui rapportent le plus ?",
     "Combien de commandes ont été passées chaque mois en 2017 ?",
     "Which 5 states have the most customers?",
-    "What is the average review score for each payment type?",
+    "How many orders came from each of the 5 cities with the most orders?",
 ]
 
 

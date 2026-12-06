@@ -1,0 +1,939 @@
+[
+ {
+  "question": "Quelles sont les 10 catégories de produits qui rapportent le plus ?",
+  "steps": [
+   {
+    "step": "start",
+    "seconds": 0.008
+   },
+   {
+    "step": "understand",
+    "seconds": 0.952
+   },
+   {
+    "step": "choose_tables",
+    "seconds": 1.375
+   },
+   {
+    "step": "explore",
+    "seconds": 1.969
+   },
+   {
+    "step": "write_sql",
+    "seconds": 1.015
+   },
+   {
+    "step": "verify",
+    "seconds": 0.01
+   },
+   {
+    "step": "execute",
+    "seconds": 0.104
+   },
+   {
+    "step": "choose_chart",
+    "seconds": 0.92
+   },
+   {
+    "step": "explain",
+    "seconds": 0.943
+   },
+   {
+    "step": "finish",
+    "seconds": 0.001
+   }
+  ],
+  "answer": {
+   "status": "answered",
+   "question": "Quelles sont les 10 catégories de produits qui rapportent le plus ?",
+   "language": "fr",
+   "tables": [
+    "order_items",
+    "products",
+    "product_category_name_translation"
+   ],
+   "sql": "WITH revenue_by_category AS (\n    SELECT\n        COALESCE(pt.product_category_name_english, p.product_category_name) AS category,\n        SUM(oi.price) AS revenue\n    FROM order_items oi\n    JOIN products p ON oi.product_id = p.product_id\n    LEFT JOIN product_category_name_translation pt\n        ON p.product_category_name = pt.product_category_name\n    GROUP BY category\n)\nSELECT category, revenue\nFROM revenue_by_category\nORDER BY revenue DESC\nLIMIT 10",
+   "columns": [
+    "category",
+    "revenue"
+   ],
+   "rows": [
+    [
+     "health_beauty",
+     1258681.34
+    ],
+    [
+     "watches_gifts",
+     1205005.68
+    ],
+    [
+     "bed_bath_table",
+     1036988.68
+    ],
+    [
+     "sports_leisure",
+     988048.97
+    ],
+    [
+     "computers_accessories",
+     911954.32
+    ],
+    [
+     "furniture_decor",
+     729762.49
+    ],
+    [
+     "cool_stuff",
+     635290.85
+    ],
+    [
+     "housewares",
+     632248.66
+    ],
+    [
+     "auto",
+     592720.11
+    ],
+    [
+     "garden_tools",
+     485256.46
+    ]
+   ],
+   "row_count": 10,
+   "truncated": false,
+   "chart": {
+    "kind": "bar",
+    "x": "category",
+    "y": "revenue",
+    "spec": {
+     "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+     "data": {
+      "values": [
+       {
+        "category": "health_beauty",
+        "revenue": 1258681.34
+       },
+       {
+        "category": "watches_gifts",
+        "revenue": 1205005.68
+       },
+       {
+        "category": "bed_bath_table",
+        "revenue": 1036988.68
+       },
+       {
+        "category": "sports_leisure",
+        "revenue": 988048.97
+       },
+       {
+        "category": "computers_accessories",
+        "revenue": 911954.32
+       },
+       {
+        "category": "furniture_decor",
+        "revenue": 729762.49
+       },
+       {
+        "category": "cool_stuff",
+        "revenue": 635290.85
+       },
+       {
+        "category": "housewares",
+        "revenue": 632248.66
+       },
+       {
+        "category": "auto",
+        "revenue": 592720.11
+       },
+       {
+        "category": "garden_tools",
+        "revenue": 485256.46
+       }
+      ]
+     },
+     "mark": "bar",
+     "encoding": {
+      "x": {
+       "field": "category",
+       "type": "nominal",
+       "title": "category",
+       "sort": "-y"
+      },
+      "y": {
+       "field": "revenue",
+       "type": "quantitative",
+       "title": "revenue"
+      },
+      "tooltip": [
+       {
+        "field": "category",
+        "type": "nominal",
+        "title": "category"
+       },
+       {
+        "field": "revenue",
+        "type": "quantitative",
+        "title": "revenue"
+       }
+      ]
+     }
+    }
+   },
+   "explanation": "Les dix catégories de produits les plus rentables sont : health_beauty, watches_gifts, bed_bath_table, sports_leisure, computers_accessories, furniture_decor, cool_stuff, housewares, auto, garden_tools. Le revenu généré par chacune est respectivement 1258681.34, 1205005.68, 1036988.68, 988048.97, 911954.32, 729762.49, 635290.85, 632248.66, 592720.11, 485256.46.",
+   "error": null,
+   "stats": {
+    "llm_calls": 8,
+    "input_tokens": 6761,
+    "output_tokens": 3786,
+    "format_retries": 0,
+    "corrections": 0,
+    "explore_calls": 2
+   },
+   "figures": [
+    {
+     "start": 251,
+     "end": 261,
+     "text": "1258681.34",
+     "row": 0,
+     "column": 1
+    },
+    {
+     "start": 263,
+     "end": 273,
+     "text": "1205005.68",
+     "row": 1,
+     "column": 1
+    },
+    {
+     "start": 275,
+     "end": 285,
+     "text": "1036988.68",
+     "row": 2,
+     "column": 1
+    },
+    {
+     "start": 287,
+     "end": 296,
+     "text": "988048.97",
+     "row": 3,
+     "column": 1
+    },
+    {
+     "start": 298,
+     "end": 307,
+     "text": "911954.32",
+     "row": 4,
+     "column": 1
+    },
+    {
+     "start": 309,
+     "end": 318,
+     "text": "729762.49",
+     "row": 5,
+     "column": 1
+    },
+    {
+     "start": 320,
+     "end": 329,
+     "text": "635290.85",
+     "row": 6,
+     "column": 1
+    },
+    {
+     "start": 331,
+     "end": 340,
+     "text": "632248.66",
+     "row": 7,
+     "column": 1
+    },
+    {
+     "start": 342,
+     "end": 351,
+     "text": "592720.11",
+     "row": 8,
+     "column": 1
+    },
+    {
+     "start": 353,
+     "end": 362,
+     "text": "485256.46",
+     "row": 9,
+     "column": 1
+    }
+   ]
+  }
+ },
+ {
+  "question": "Combien de commandes ont été passées chaque mois en 2017 ?",
+  "steps": [
+   {
+    "step": "start",
+    "seconds": 0.002
+   },
+   {
+    "step": "understand",
+    "seconds": 0.723
+   },
+   {
+    "step": "choose_tables",
+    "seconds": 0.596
+   },
+   {
+    "step": "explore",
+    "seconds": 1.1
+   },
+   {
+    "step": "write_sql",
+    "seconds": 0.668
+   },
+   {
+    "step": "verify",
+    "seconds": 0.001
+   },
+   {
+    "step": "execute",
+    "seconds": 0.07
+   },
+   {
+    "step": "choose_chart",
+    "seconds": 0.722
+   },
+   {
+    "step": "explain",
+    "seconds": 0.682
+   },
+   {
+    "step": "finish",
+    "seconds": 0.0
+   }
+  ],
+  "answer": {
+   "status": "answered",
+   "question": "Combien de commandes ont été passées chaque mois en 2017 ?",
+   "language": "fr",
+   "tables": [
+    "orders"
+   ],
+   "sql": "SELECT\n    to_char(date_trunc('month', order_purchase_timestamp), 'YYYY-MM') AS \"Month\",\n    COUNT(*) AS \"OrderCount\"\nFROM orders\nWHERE order_purchase_timestamp >= '2017-01-01'\n  AND order_purchase_timestamp <  '2018-01-01'\nGROUP BY 1\nORDER BY 1",
+   "columns": [
+    "Month",
+    "OrderCount"
+   ],
+   "rows": [
+    [
+     "2017-01",
+     800
+    ],
+    [
+     "2017-02",
+     1780
+    ],
+    [
+     "2017-03",
+     2682
+    ],
+    [
+     "2017-04",
+     2404
+    ],
+    [
+     "2017-05",
+     3700
+    ],
+    [
+     "2017-06",
+     3245
+    ],
+    [
+     "2017-07",
+     4026
+    ],
+    [
+     "2017-08",
+     4331
+    ],
+    [
+     "2017-09",
+     4285
+    ],
+    [
+     "2017-10",
+     4631
+    ],
+    [
+     "2017-11",
+     7544
+    ],
+    [
+     "2017-12",
+     5673
+    ]
+   ],
+   "row_count": 12,
+   "truncated": false,
+   "chart": {
+    "kind": "line",
+    "x": "Month",
+    "y": "OrderCount",
+    "spec": {
+     "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+     "data": {
+      "values": [
+       {
+        "Month": "2017-01",
+        "OrderCount": 800
+       },
+       {
+        "Month": "2017-02",
+        "OrderCount": 1780
+       },
+       {
+        "Month": "2017-03",
+        "OrderCount": 2682
+       },
+       {
+        "Month": "2017-04",
+        "OrderCount": 2404
+       },
+       {
+        "Month": "2017-05",
+        "OrderCount": 3700
+       },
+       {
+        "Month": "2017-06",
+        "OrderCount": 3245
+       },
+       {
+        "Month": "2017-07",
+        "OrderCount": 4026
+       },
+       {
+        "Month": "2017-08",
+        "OrderCount": 4331
+       },
+       {
+        "Month": "2017-09",
+        "OrderCount": 4285
+       },
+       {
+        "Month": "2017-10",
+        "OrderCount": 4631
+       },
+       {
+        "Month": "2017-11",
+        "OrderCount": 7544
+       },
+       {
+        "Month": "2017-12",
+        "OrderCount": 5673
+       }
+      ]
+     },
+     "mark": "line",
+     "encoding": {
+      "x": {
+       "field": "Month",
+       "type": "temporal",
+       "title": "Month"
+      },
+      "y": {
+       "field": "OrderCount",
+       "type": "quantitative",
+       "title": "OrderCount"
+      },
+      "tooltip": [
+       {
+        "field": "Month",
+        "type": "temporal",
+        "title": "Month"
+       },
+       {
+        "field": "OrderCount",
+        "type": "quantitative",
+        "title": "OrderCount"
+       }
+      ]
+     }
+    }
+   },
+   "explanation": "En janvier 2017, 800 commandes ont été passées. En février, 1780, et en mars, 2682. En avril, 2404, en mai, 3700, en juin, 3245. En juillet, 4026, en août, 4331, en septembre, 4285, en octobre, 4631, en novembre, 7544, et en décembre, 5673.",
+   "error": null,
+   "stats": {
+    "llm_calls": 6,
+    "input_tokens": 3188,
+    "output_tokens": 2618,
+    "format_retries": 0,
+    "corrections": 0,
+    "explore_calls": 0
+   },
+   "figures": [
+    {
+     "start": 11,
+     "end": 15,
+     "text": "2017",
+     "row": 0,
+     "column": 0
+    },
+    {
+     "start": 17,
+     "end": 20,
+     "text": "800",
+     "row": 0,
+     "column": 1
+    },
+    {
+     "start": 60,
+     "end": 64,
+     "text": "1780",
+     "row": 1,
+     "column": 1
+    },
+    {
+     "start": 78,
+     "end": 82,
+     "text": "2682",
+     "row": 2,
+     "column": 1
+    },
+    {
+     "start": 94,
+     "end": 98,
+     "text": "2404",
+     "row": 3,
+     "column": 1
+    },
+    {
+     "start": 108,
+     "end": 112,
+     "text": "3700",
+     "row": 4,
+     "column": 1
+    },
+    {
+     "start": 123,
+     "end": 127,
+     "text": "3245",
+     "row": 5,
+     "column": 1
+    },
+    {
+     "start": 141,
+     "end": 145,
+     "text": "4026",
+     "row": 6,
+     "column": 1
+    },
+    {
+     "start": 156,
+     "end": 160,
+     "text": "4331",
+     "row": 7,
+     "column": 1
+    },
+    {
+     "start": 176,
+     "end": 180,
+     "text": "4285",
+     "row": 8,
+     "column": 1
+    },
+    {
+     "start": 194,
+     "end": 198,
+     "text": "4631",
+     "row": 9,
+     "column": 1
+    },
+    {
+     "start": 213,
+     "end": 217,
+     "text": "7544",
+     "row": 10,
+     "column": 1
+    },
+    {
+     "start": 235,
+     "end": 239,
+     "text": "5673",
+     "row": 11,
+     "column": 1
+    }
+   ]
+  }
+ },
+ {
+  "question": "Which 5 states have the most customers?",
+  "steps": [
+   {
+    "step": "start",
+    "seconds": 0.001
+   },
+   {
+    "step": "understand",
+    "seconds": 0.985
+   },
+   {
+    "step": "choose_tables",
+    "seconds": 0.784
+   },
+   {
+    "step": "explore",
+    "seconds": 1.397
+   },
+   {
+    "step": "write_sql",
+    "seconds": 0.834
+   },
+   {
+    "step": "verify",
+    "seconds": 0.001
+   },
+   {
+    "step": "execute",
+    "seconds": 0.144
+   },
+   {
+    "step": "choose_chart",
+    "seconds": 0.657
+   },
+   {
+    "step": "explain",
+    "seconds": 0.631
+   },
+   {
+    "step": "finish",
+    "seconds": 0.0
+   }
+  ],
+  "answer": {
+   "status": "answered",
+   "question": "Which 5 states have the most customers?",
+   "language": "en",
+   "tables": [
+    "customers",
+    "geolocation"
+   ],
+   "sql": "SELECT\n    customer_state,\n    COUNT(DISTINCT customer_unique_id) AS customer_count\nFROM\n    customers\nGROUP BY\n    customer_state\nORDER BY\n    customer_count DESC\nLIMIT 5",
+   "columns": [
+    "customer_state",
+    "customer_count"
+   ],
+   "rows": [
+    [
+     "SP",
+     40302
+    ],
+    [
+     "RJ",
+     12384
+    ],
+    [
+     "MG",
+     11259
+    ],
+    [
+     "RS",
+     5277
+    ],
+    [
+     "PR",
+     4882
+    ]
+   ],
+   "row_count": 5,
+   "truncated": false,
+   "chart": {
+    "kind": "bar",
+    "x": "customer_state",
+    "y": "customer_count",
+    "spec": {
+     "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+     "data": {
+      "values": [
+       {
+        "customer_state": "SP",
+        "customer_count": 40302
+       },
+       {
+        "customer_state": "RJ",
+        "customer_count": 12384
+       },
+       {
+        "customer_state": "MG",
+        "customer_count": 11259
+       },
+       {
+        "customer_state": "RS",
+        "customer_count": 5277
+       },
+       {
+        "customer_state": "PR",
+        "customer_count": 4882
+       }
+      ]
+     },
+     "mark": "bar",
+     "encoding": {
+      "x": {
+       "field": "customer_state",
+       "type": "nominal",
+       "title": "customer_state",
+       "sort": "-y"
+      },
+      "y": {
+       "field": "customer_count",
+       "type": "quantitative",
+       "title": "customer_count"
+      },
+      "tooltip": [
+       {
+        "field": "customer_state",
+        "type": "nominal",
+        "title": "customer_state"
+       },
+       {
+        "field": "customer_count",
+        "type": "quantitative",
+        "title": "customer_count"
+       }
+      ]
+     }
+    }
+   },
+   "explanation": "SP has 40302 customers, the highest among all states. RJ follows with 12384, then MG with 11259, RS with 5277, and PR with 4882.",
+   "error": null,
+   "stats": {
+    "llm_calls": 7,
+    "input_tokens": 4378,
+    "output_tokens": 2184,
+    "format_retries": 0,
+    "corrections": 0,
+    "explore_calls": 1
+   },
+   "figures": [
+    {
+     "start": 7,
+     "end": 12,
+     "text": "40302",
+     "row": 0,
+     "column": 1
+    },
+    {
+     "start": 70,
+     "end": 75,
+     "text": "12384",
+     "row": 1,
+     "column": 1
+    },
+    {
+     "start": 90,
+     "end": 95,
+     "text": "11259",
+     "row": 2,
+     "column": 1
+    },
+    {
+     "start": 105,
+     "end": 109,
+     "text": "5277",
+     "row": 3,
+     "column": 1
+    },
+    {
+     "start": 123,
+     "end": 127,
+     "text": "4882",
+     "row": 4,
+     "column": 1
+    }
+   ]
+  }
+ },
+ {
+  "question": "How many orders came from each of the 5 cities with the most orders?",
+  "steps": [
+   {
+    "step": "start",
+    "seconds": 0.006
+   },
+   {
+    "step": "understand",
+    "seconds": 0.917
+   },
+   {
+    "step": "choose_tables",
+    "seconds": 0.923
+   },
+   {
+    "step": "explore",
+    "seconds": 2.259
+   },
+   {
+    "step": "write_sql",
+    "seconds": 1.409
+   },
+   {
+    "step": "verify",
+    "seconds": 0.011
+   },
+   {
+    "step": "execute",
+    "seconds": 0.074
+   },
+   {
+    "step": "choose_chart",
+    "seconds": 1.099
+   },
+   {
+    "step": "explain",
+    "seconds": 1.535
+   },
+   {
+    "step": "finish",
+    "seconds": 0.0
+   }
+  ],
+  "answer": {
+   "status": "answered",
+   "question": "How many orders came from each of the 5 cities with the most orders?",
+   "language": "en",
+   "tables": [
+    "orders"
+   ],
+   "sql": "SELECT\n    c.customer_city AS \"City\",\n    COUNT(*) AS \"Order Count\"\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nGROUP BY c.customer_city\nORDER BY \"Order Count\" DESC\nLIMIT 5",
+   "columns": [
+    "City",
+    "Order Count"
+   ],
+   "rows": [
+    [
+     "sao paulo",
+     15540
+    ],
+    [
+     "rio de janeiro",
+     6882
+    ],
+    [
+     "belo horizonte",
+     2773
+    ],
+    [
+     "brasilia",
+     2131
+    ],
+    [
+     "curitiba",
+     1521
+    ]
+   ],
+   "row_count": 5,
+   "truncated": false,
+   "chart": {
+    "kind": "bar",
+    "x": "City",
+    "y": "Order Count",
+    "spec": {
+     "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+     "data": {
+      "values": [
+       {
+        "City": "sao paulo",
+        "Order Count": 15540
+       },
+       {
+        "City": "rio de janeiro",
+        "Order Count": 6882
+       },
+       {
+        "City": "belo horizonte",
+        "Order Count": 2773
+       },
+       {
+        "City": "brasilia",
+        "Order Count": 2131
+       },
+       {
+        "City": "curitiba",
+        "Order Count": 1521
+       }
+      ]
+     },
+     "mark": "bar",
+     "encoding": {
+      "x": {
+       "field": "City",
+       "type": "nominal",
+       "title": "City",
+       "sort": "-y"
+      },
+      "y": {
+       "field": "Order Count",
+       "type": "quantitative",
+       "title": "Order Count"
+      },
+      "tooltip": [
+       {
+        "field": "City",
+        "type": "nominal",
+        "title": "City"
+       },
+       {
+        "field": "Order Count",
+        "type": "quantitative",
+        "title": "Order Count"
+       }
+      ]
+     }
+    }
+   },
+   "explanation": "Sao Paulo had 15,540 orders, Rio de Janeiro had 6,882, Belo Horizonte had 2,773, Brasília had 2,131, and Curitiba had 1,521. These five cities accounted for the largest share of orders.",
+   "error": null,
+   "stats": {
+    "llm_calls": 7,
+    "input_tokens": 4381,
+    "output_tokens": 3623,
+    "format_retries": 0,
+    "corrections": 0,
+    "explore_calls": 1
+   },
+   "figures": [
+    {
+     "start": 14,
+     "end": 20,
+     "text": "15,540",
+     "row": 0,
+     "column": 1
+    },
+    {
+     "start": 48,
+     "end": 53,
+     "text": "6,882",
+     "row": 1,
+     "column": 1
+    },
+    {
+     "start": 74,
+     "end": 79,
+     "text": "2,773",
+     "row": 2,
+     "column": 1
+    },
+    {
+     "start": 94,
+     "end": 99,
+     "text": "2,131",
+     "row": 3,
+     "column": 1
+    },
+    {
+     "start": 118,
+     "end": 123,
+     "text": "1,521",
+     "row": 4,
+     "column": 1
+    }
+   ]
+  }
+ }
+]
