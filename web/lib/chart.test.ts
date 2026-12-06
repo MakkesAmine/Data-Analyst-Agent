@@ -109,7 +109,8 @@ describe("presentSpec", () => {
     expect(axis.labelExpr).toContain("datum.value === 0 ? '0'"); // not "0M"
     expect(large.encoding.x.axis).toMatchObject({ tickCount: 5 }); // a few round ticks
     const small = presentSpec(spec("bar", "nominal", [["a", 4.1], ["b", 3.9]])) as Shown;
-    expect(small.encoding.x.axis).toMatchObject({ format: "," });
+    // Not ",": Vega adds a precision taken from the ticks, and 8000 then reads "8e+3".
+    expect(small.encoding.x.axis).toMatchObject({ format: ",~r" });
   });
 
   it("draws a scatter plot with points, in the interface's fonts and colours", () => {

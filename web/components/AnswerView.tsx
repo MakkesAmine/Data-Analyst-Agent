@@ -65,11 +65,9 @@ function Explanation(props: {
               onFocus={() => onHover(figure)}
               onBlur={() => onHover(null)}
               onClick={() => onPick(figure)}
+              aria-label={`${part.text}, from row ${figure.row + 1}, column ${answer.columns[figure.column]}`}
             >
               {part.text}
-              <span className="visually-hidden">
-                {`, from row ${figure.row + 1}, column ${answer.columns[figure.column]}`}
-              </span>
             </button>
           );
         })}

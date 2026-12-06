@@ -24,5 +24,56 @@ services:
       timeout: 3s
       retries: 20
 
+  # The MCP server on its own, over HTTP: the API uses it, and so can any MCP client on this
+  # machine (MCP Inspector, a desktop chat app, an IDE) at http://127.0.0.1:8765/mcp.
+  mcp:
+    build: .
+    command: ["python", "-m", "mcp_server", "--transport", "http"]
+    environment:
+      PG_HOST: db
+      PG_PORT: "5432"
+      ANALYST_RO_PASSWORD: ${ANALYST_RO_PASSWORD:?set ANALYST_RO_PASSWORD in .env}
+      MCP_DATABASE: ${AGENT_DATABASE:-olist}
+      MCP_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8765:8765"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The API: the agent, streaming its steps to the interface.
+  api:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AGENT_MCP_URL: http://mcp:8765/mcp
+      # The demo model, unless .env names another one.
+      LLM_MODEL: ${LLM_MODEL:-groq:openai/gpt-oss-20b}
+      # Ollama runs on the host, not in Docker (it needs the graphics card).
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      WEB_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - mcp
+
+  # The interface. The browser calls the API at localhost:8000; the Next.js server, which
+  # renders the page, reaches it inside the Docker network.
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
 volumes:
   pgdata:

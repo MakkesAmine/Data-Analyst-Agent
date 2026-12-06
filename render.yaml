@@ -1,0 +1,39 @@
+# The public demo's back end on Render: the API and the MCP server in one container
+# (docker/start.sh), on the free plan. The database is a PostgreSQL on Neon; the interface is
+# deployed on Vercel. The values marked `sync: false` are asked for when the Blueprint is created.
+# The interface's address goes in WEB_ORIGINS afterwards (Environment page of the service).
+services:
+  - type: web
+    name: data-analyst-agent-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerCommand: bash /app/start.sh
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: AGENT_MCP_URL
+        value: http://127.0.0.1:8765/mcp
+      - key: AGENT_DATABASE
+        value: olist
+      - key: AGENT_MODE
+        value: demo
+      - key: LLM_MODEL
+        value: groq:openai/gpt-oss-20b
+      - key: DEMO_LIMITS
+        value: "true"
+      - key: DEMO_PER_VISITOR
+        value: "3"
+      - key: DEMO_DAILY_CAP
+        value: "50"
+      - key: PG_PORT
+        value: "5432"
+      - key: PGSSLMODE
+        value: require
+      - key: PG_HOST
+        sync: false
+      - key: ANALYST_RO_PASSWORD
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

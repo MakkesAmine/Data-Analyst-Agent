@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Commit checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      # gitleaks, and the project's own check: no private notes, data or personal details.
+      - run: uv run pre-commit run --all-files
+
+  python:
+    name: Python (MCP server, agent, API, evaluation)
+    runs-on: ubuntu-latest
+    env:
+      # Test-only values for the throwaway database of this job.
+      PG_HOST: 127.0.0.1
+      PG_PORT: "5433"
+      PG_ADMIN_USER: postgres
+      PG_ADMIN_PASSWORD: ci-admin-only
+      ANALYST_RO_PASSWORD: ci-readonly-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      # The same database as on a laptop: PostgreSQL 17 with the read-only role.
+      - run: docker compose up -d --wait db
+      # The tests that need the BIRD databases are left out: those are downloaded, not versioned.
+      - run: uv run pytest -m "not bird"
+
+  web:
+    name: Interface (Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # End to end, against a fake API: no model and no database needed.
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report

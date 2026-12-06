@@ -90,7 +90,8 @@ type Format = { axis: Record<string, unknown>; label: (value: string) => string 
 function formats(rows: Row[], column: string | undefined): Format {
   const largest = Math.max(0, ...numbers(rows, column).map(Math.abs));
   if (largest < COMPACT_FROM) {
-    return { axis: { format: ",", tickCount: 5 }, label: (value) => `format(${value}, ',.4~r')` };
+    // ",~r" and not ",": Vega adds a precision taken from the ticks, and "," then gives "8e+3".
+    return { axis: { format: ",~r", tickCount: 5 }, label: (value) => `format(${value}, ',.4~r')` };
   }
   return {
     // Vega gives every tick the prefix of the largest: zero would read "0M".

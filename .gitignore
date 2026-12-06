@@ -29,3 +29,6 @@ __pycache__/
 # Node / Next.js
 node_modules/
 .next/
+
+# Demo recordings: uploaded to GitHub with the README, not versioned (too large)
+docs/demo/

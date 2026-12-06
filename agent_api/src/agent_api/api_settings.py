@@ -18,6 +18,9 @@ class ApiSettings(BaseSettings):
     agent_database: str = "olist"
     agent_mode: Mode = "full"
     agent_explore: bool = True
+    # Empty: the API starts the MCP server itself (stdio). An address (http://mcp:8765/mcp in
+    # docker compose): the API reaches a server that runs on its own, over HTTP.
+    agent_mcp_url: str = ""
     # The addresses the web interface is served from, comma-separated in .env.
     web_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
     # Where conversations are kept between two requests. Empty: in memory, lost when the API

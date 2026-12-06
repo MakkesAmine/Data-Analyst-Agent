@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from langchain_core.language_models import BaseChatModel
+from langchain_mcp_adapters.sessions import Connection
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
@@ -29,7 +30,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, StringConstraints
 
 from agent_api.api_settings import ApiSettings
-from agent_api.database import Database, open_database
+from agent_api.database import Database, http_connection, open_database
 from agent_api.examples import answer_data, load_examples
 from agent_api.graph import AgentContext, StepDone, build_graph, stream_question
 from agent_api.limits import DemoLimits, LimitReached
@@ -274,11 +275,20 @@ def create_app(
     return app
 
 
+def mcp_connection(settings: ApiSettings) -> Connection:
+    """The MCP server: started by the API over stdio, or reached over HTTP (docker compose)."""
+    if settings.agent_mcp_url:
+        return http_connection(settings.agent_mcp_url)
+    from agent_api.cli import server_connection
+
+    return server_connection(settings.agent_database)
+
+
 def make_app() -> FastAPI:
     """The app uvicorn serves: the models named in .env, the MCP server started over stdio."""
     from dotenv import load_dotenv
 
-    from agent_api.cli import model_specs, server_connection
+    from agent_api.cli import model_specs
     from agent_api.llm import build_models
     from mcp_server.config import PROJECT_ROOT
 
@@ -288,6 +298,6 @@ def make_app() -> FastAPI:
     models = build_models(specs[0], specs[1:])
 
     def open_db() -> AbstractAsyncContextManager[Database]:
-        return open_database(server_connection(settings.agent_database))
+        return open_database(mcp_connection(settings))
 
     return create_app(settings, models=models, open_db=open_db)

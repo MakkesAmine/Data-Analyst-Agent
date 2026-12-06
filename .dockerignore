@@ -1,0 +1,16 @@
+# Only the code goes into the image: never secrets, data or local environments.
+.env
+.env.*
+!.env.example
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+data
+mlruns
+evaluation/results
+web
+docs
+*.md
+!README.md
