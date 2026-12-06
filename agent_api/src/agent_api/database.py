@@ -8,6 +8,7 @@ cannot go on, and DatabaseError is raised.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 import uuid
@@ -171,16 +172,26 @@ async def open_database(connection: Connection) -> AsyncIterator[Database]:
         yield Database(await load_mcp_tools(session))
 
 
+# The settings the MCP server reads from its environment. The MCP client gives a child process
+# almost no environment, so these are passed on one by one: nothing else of this process's
+# environment (the admin password, the model keys) reaches the server.
+SERVER_ENV = ("PG_HOST", "PG_PORT", "ANALYST_RO_PASSWORD", "PGSSLMODE", "MCP_DATABASE")
+
+
 def stdio_connection(database: str | None = None) -> StdioConnection:
     """Start the MCP server as a child process that talks over stdin and stdout.
 
-    The server reads its settings from the project's .env; database replaces MCP_DATABASE.
+    The server reads its settings from this process's environment (SERVER_ENV) and, for what is
+    missing there, from the project's .env; database replaces MCP_DATABASE.
     """
     connection = StdioConnection(
         transport="stdio", command=sys.executable, args=["-m", "mcp_server"]
     )
+    env = {name: os.environ[name] for name in SERVER_ENV if name in os.environ}
     if database is not None:
-        connection["env"] = {"MCP_DATABASE": database}
+        env["MCP_DATABASE"] = database
+    if env:
+        connection["env"] = env
     return connection
 
 

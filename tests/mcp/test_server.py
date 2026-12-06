@@ -5,6 +5,7 @@ the synthetic mini Olist (mcp_test). The last one starts the real command over s
 """
 
 import json
+import os
 import sys
 
 import pytest
@@ -134,11 +135,18 @@ def test_command_exits_clearly_when_postgres_is_down(monkeypatch):
         entry.main([])
 
 
+def server_env(**extra: str) -> dict[str, str]:
+    """What a client gives the server: the database settings, from the environment when there
+    is no .env file (CI), plus the given ones."""
+    names = ("PG_HOST", "PG_PORT", "ANALYST_RO_PASSWORD", "PGSSLMODE")
+    return {name: os.environ[name] for name in names if name in os.environ} | extra
+
+
 @pytest.mark.db
 async def test_stdio_command_end_to_end(mcp_db):
     """The real command, as an MCP client starts it: nothing but the protocol on stdout."""
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "mcp_server"], env={"MCP_DATABASE": mcp_db}
+        command=sys.executable, args=["-m", "mcp_server"], env=server_env(MCP_DATABASE=mcp_db)
     )
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
@@ -156,7 +164,7 @@ async def test_stdio_command_end_to_end(mcp_db):
 @pytest.mark.parametrize(("level", "logged"), [("INFO", True), ("WARNING", False)])
 async def test_stdio_log_level(mcp_db, tmp_path, level, logged):
     """MCP_LOG_LEVEL decides whether the server writes a line for each request."""
-    env = {"MCP_DATABASE": mcp_db, "MCP_LOG_LEVEL": level}
+    env = server_env(MCP_DATABASE=mcp_db, MCP_LOG_LEVEL=level)
     params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server"], env=env)
     with (tmp_path / "stderr.txt").open("w", encoding="utf-8") as errlog:
         async with (

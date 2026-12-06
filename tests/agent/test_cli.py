@@ -12,6 +12,7 @@ from support.fake_model import ScriptedModel
 
 from agent_api import cli
 from agent_api.cli import main, model_specs, parse_args
+from agent_api.database import SERVER_ENV
 
 STATES_SQL = (
     "SELECT customer_state, count(*) AS customers FROM customers GROUP BY 1 ORDER BY 2 DESC"
@@ -61,7 +62,9 @@ def test_model_specs_use_the_fallbacks_except_in_bench():
     assert model_specs("bench", None, env) == ["groq:first"]
 
 
-def test_server_connection_is_quiet():
+def test_server_connection_is_quiet(monkeypatch):
+    for name in SERVER_ENV:
+        monkeypatch.delenv(name, raising=False)
     connection = cli.server_connection("bird")
     assert connection["env"] == {"MCP_DATABASE": "bird", "MCP_LOG_LEVEL": "WARNING"}
     assert cli.server_connection()["env"] == {"MCP_LOG_LEVEL": "WARNING"}

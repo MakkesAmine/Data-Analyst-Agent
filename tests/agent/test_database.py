@@ -8,6 +8,7 @@ import pytest
 from support.mcp_memory import in_memory_database
 
 from agent_api.database import (
+    SERVER_ENV,
     Database,
     DatabaseError,
     http_connection,
@@ -137,12 +138,37 @@ def test_missing_tool_is_named():
         Database([])
 
 
-def test_connections():
+@pytest.fixture
+def no_server_settings(monkeypatch):
+    """An environment without any of the settings the MCP server child process is given."""
+    for name in SERVER_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_connections(no_server_settings):
     plain = stdio_connection()
     assert (plain["transport"], plain["args"]) == ("stdio", ["-m", "mcp_server"])
     assert "env" not in plain
     assert stdio_connection("bird")["env"] == {"MCP_DATABASE": "bird"}
     assert http_connection() == {"transport": "streamable_http", "url": "http://127.0.0.1:8765/mcp"}
+
+
+def test_the_server_gets_its_settings_and_nothing_else(no_server_settings, monkeypatch):
+    """A server started without a .env file (CI, a container) reads these from the environment;
+    the admin password and the model keys stay out of the child process."""
+    monkeypatch.setenv("PG_HOST", "db.example.com")
+    monkeypatch.setenv("PG_PORT", "5432")
+    monkeypatch.setenv("ANALYST_RO_PASSWORD", "pw-readonly")
+    monkeypatch.setenv("PGSSLMODE", "require")
+    monkeypatch.setenv("PG_ADMIN_PASSWORD", "pw-admin")
+    monkeypatch.setenv("GROQ_API_KEY", "key-model")
+    assert stdio_connection("bird")["env"] == {
+        "PG_HOST": "db.example.com",
+        "PG_PORT": "5432",
+        "ANALYST_RO_PASSWORD": "pw-readonly",
+        "PGSSLMODE": "require",
+        "MCP_DATABASE": "bird",
+    }
 
 
 @pytest.mark.db

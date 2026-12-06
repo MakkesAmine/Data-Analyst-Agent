@@ -110,6 +110,8 @@ def test_reference_results_on_olist():
     except psycopg.OperationalError:
         pytest.skip("the olist database is not loaded")
     with connection:
+        if connection.execute("SELECT to_regclass('public.orders')").fetchone()[0] is None:
+            pytest.skip("the olist database is empty")
         for question in load_set():
             if question.sql:
                 rows = connection.execute(question.sql).fetchall()

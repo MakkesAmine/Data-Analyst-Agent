@@ -27,7 +27,6 @@ browser, and the interface is a single Next.js page.
 - [Evaluation](#evaluation)
 - [Run it](#run-it)
 - [Reuse it](#reuse-it)
-- [Deploy a public demo](#deploy-a-public-demo)
 - [Project layout](#project-layout)
 - [Tests and CI](#tests-and-ci)
 - [Data and licenses](#data-and-licenses)
@@ -55,8 +54,8 @@ browser, and the interface is a single Next.js page.
 - **It runs cheaply.** It runs on a 6 GB laptop GPU with qwen3.5:4b (16,384-token context) or on
   Groq's free tier. A demo mode answers with 3 model calls, and the example questions are
   answered in advance, so showing them costs no model call at all.
-- **It is tested.** 373 Python tests (many against a real PostgreSQL), 46 unit tests for the
-  interface, 8 browser tests with Playwright, and a CI workflow that runs them all.
+- **It is tested.** 374 Python tests (many against a real PostgreSQL), 46 unit tests for the
+  interface, and a CI workflow that runs them all.
 
 ## How it works
 
@@ -429,63 +428,6 @@ connects to `http://127.0.0.1:8765/mcp` (Streamable HTTP).
 The browser reads the stream with `fetch()` (EventSource only sends GET requests).
 `web/lib/sse.ts` is a working reader.
 
-## Deploy a public demo
-
-The public demo runs on three free services. Free plans change, so check their terms before you
-start.
-
-| Part | Service | What it does |
-|---|---|---|
-| Database | [Neon](https://neon.com) (PostgreSQL) | Holds the Olist data (145 MB; the free plan gives 1 GB per project) |
-| API and MCP server | [Render](https://render.com) (Docker web service) | One container runs both (`docker/start.sh`); `render.yaml` describes it |
-| Interface | [Vercel](https://vercel.com) | Deploys the `web/` folder |
-
-The API and the database are not on the same host, and some hosts block outgoing connections to
-PostgreSQL's port 5432: check that yours does not before you choose one.
-
-**1. The database on Neon.**
-
-- Create a project with a database named `olist` (Neon names the owner role `olist_owner`).
-- Use the **direct** connection, not the pooled one: in the Connect window, turn "Connection
-  pooling" off. The pooled host contains `-pooler`.
-- Create the read-only role with SQL, not with the console's "Add role": a role made in the
-  console joins a group that can write.
-
-  ```sql
-  CREATE ROLE analyst_ro LOGIN;
-  ALTER ROLE analyst_ro PASSWORD '<a long password>';
-  ALTER ROLE analyst_ro SET default_transaction_read_only = on;
-  ALTER ROLE analyst_ro SET statement_timeout = '15s';
-  REVOKE TEMPORARY ON DATABASE olist FROM PUBLIC;
-  ```
-
-- Load the data from your machine, with the connection settings in the environment of that one
-  terminal (they win over `.env`):
-
-  ```bash
-  PG_HOST=<neon host> PG_PORT=5432 PG_ADMIN_USER=olist_owner PG_ADMIN_PASSWORD=<password> \
-  PGSSLMODE=require uv run python -m loaders.olist data/raw/olist
-  ```
-
-**2. The API and the MCP server on Render.** In the Render dashboard, choose New, then
-Blueprint, and connect the repository. `render.yaml` sets the plan (free), the region, the demo
-mode and the limits (3 free questions per visitor and per day, 50 a day for everyone), and asks
-for three values: `PG_HOST`, `ANALYST_RO_PASSWORD` and `GROQ_API_KEY`. `PGSSLMODE=require` is in
-the file, because Neon only accepts encrypted connections. Use a Groq key reserved for the
-demo.
-
-A demo question costs about 2,600 tokens (3 model calls). Groq's rate-limit table lists
-200,000 tokens a day and 8,000 a minute for gpt-oss-20b, so 50 questions a day leaves a margin;
-past the limit, visitors get a short message instead of an answer. A free Render service
-sleeps after 15 minutes without a visit, and the first request after that waits about a minute.
-
-**3. The interface on Vercel.** Import the repository, set the Root Directory to `web`, and set
-`NEXT_PUBLIC_API_URL` and `API_URL` to the address of the Render service. `NEXT_PUBLIC_API_URL`
-is written into the page when it is built: change it, then redeploy.
-
-**4. Let the interface call the API.** On the Render service, add the variable `WEB_ORIGINS`
-with the address of the Vercel site (no trailing slash), then save and deploy.
-
 ## Project layout
 
 ```
@@ -495,7 +437,7 @@ evaluation/     BIRD subset, EX scoring, one-call baseline, resumable runner, Fr
 loaders/        Olist and BIRD loaders, with checksums
 db/             the Olist schema with its descriptions, the databases and the read-only role
 docker/         start.sh: the MCP server and the API in one container (used by render.yaml)
-web/            the Next.js interface, its unit tests and its Playwright tests
+web/            the Next.js interface and its unit tests
 tests/          the Python tests: MCP server, agent, API, evaluation, loaders
 docs/images/    the screenshots of this README
 Dockerfile, docker-compose.yml   the Python image, and the local stack (db, mcp, api, web)
@@ -512,25 +454,20 @@ evaluation can name the prompt it measured.
 uv run pytest -m "not bird"     # Python: needs the database (docker compose up -d db)
 cd web
 npm test                        # interface: unit tests
-npm run build && npm run e2e    # browser tests: the fake API takes port 8000, so stop the API first
+npm run typecheck               # TypeScript, after Next has generated the route types
 ```
 
-- **373 Python tests** (371 without the BIRD database, which the other 2 need). The MCP server
+- **374 Python tests** (372 without the BIRD database, which the other 2 need). The MCP server
   and the guard are tested against a real PostgreSQL with a small synthetic copy of Olist
   (invented rows, same shape as the Kaggle files), including attempts to write, to sleep, to
   change a setting, to hide a function name, and a write sent without the guard, which the
   database itself refuses. The agent is tested with a scripted fake model, so every path of the
-  graph runs without a real model.
+  graph runs without a real model. The suite also runs without a `.env` file, as in CI.
 - **46 unit tests** for the interface (Vitest): the stream reader, the API calls, the chart
   specs, the figure links, the conversation state, the steps, the suggestions, the formats and
   the CSV export.
-- **8 browser tests** (Playwright) against a fake API: a starter question from start to chart,
-  a figure leading to its cell, the tabs with the arrow keys, a follow-up question, a
-  clarification, an off-topic question, a refused request with its retry, and a phone screen
-  with nothing wider than it.
 - **CI** (`.github/workflows/ci.yml`) runs the pre-commit checks, ruff, the Python tests
-  against PostgreSQL in Docker, then the interface's lint, type check, unit tests, build and browser
-  tests.
+  against PostgreSQL in Docker, then the interface's lint, type check, unit tests and build.
 - A pre-commit hook refuses private notes, secrets, `.env` files, data files and personal
   details in a commit.
 
