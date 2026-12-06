@@ -11,6 +11,8 @@ browser, and the interface is a single Next.js page.
 
 <!-- Demo video: uploaded to GitHub, link added here -->
 
+https://github.com/user-attachments/assets/79eafb0d-5195-484f-a8b3-0a55e0d0d647
+
 ![An answer: the top 10 product categories by revenue, as a bar chart with its explanation](docs/images/answer.png)
 
 | The agent at work, step by step | A figure selected: its cell in the table |
