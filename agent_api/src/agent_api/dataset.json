@@ -1,0 +1,44 @@
+{
+  "name": "Olist",
+  "summary": "A Brazilian e-commerce platform: about 100,000 orders from 2016 to 2018.",
+  "starters": [
+    {
+      "title": "Sales",
+      "icon": "bars",
+      "questions": [
+        "Which 10 product categories bring in the most revenue?",
+        "Combien de commandes ont été passées chaque mois en 2017 ?"
+      ]
+    },
+    {
+      "title": "Customers",
+      "icon": "people",
+      "questions": [
+        "Which 5 states have the most customers?",
+        "Quelles sont les 10 villes qui comptent le plus de clients ?"
+      ]
+    },
+    {
+      "title": "Delivery",
+      "icon": "truck",
+      "questions": [
+        "What is the average delivery time in days for each state?",
+        "Quelle part des commandes a été livrée après la date prévue ?"
+      ]
+    },
+    {
+      "title": "Reviews and payments",
+      "icon": "star",
+      "questions": [
+        "What is the average review score for each payment type?",
+        "Comment les paiements se répartissent-ils entre les modes de paiement ?"
+      ]
+    }
+  ],
+  "examples": [
+    "Quelles sont les 10 catégories de produits qui rapportent le plus ?",
+    "Combien de commandes ont été passées chaque mois en 2017 ?",
+    "Which 5 states have the most customers?",
+    "How many orders came from each of the 5 cities with the most orders?"
+  ]
+}

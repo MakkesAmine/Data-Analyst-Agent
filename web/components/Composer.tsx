@@ -66,7 +66,7 @@ export function Composer({ fieldRef, ...props }: Props) {
           value={draft}
           onChange={(event) => props.onDraft(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={following ? "Ask a follow-up question" : "Ask a question about the Olist data"}
+          placeholder={following ? "Ask a follow-up question" : "Ask a question about the data"}
           aria-describedby="question-help"
           autoComplete="off"
           spellCheck

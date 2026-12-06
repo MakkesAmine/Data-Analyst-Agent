@@ -27,10 +27,13 @@ class ApiSettings(BaseSettings):
     # stops. A PostgreSQL DSN keeps them across restarts (psycopg's async mode needs a selector
     # event loop: the default on Linux, not on Windows).
     checkpoint_dsn: SecretStr = SecretStr("")
-    # The public demo: a few free questions per visitor (IP address) and per day, and a cap.
+    # The public demo: a few free questions per visitor (browser) and per day, and a cap.
     demo_limits: bool = False
     demo_per_visitor: int = 3
     demo_daily_cap: int = 60
+    # What describes the data for the interface (dataset.py), and the answers computed in advance
+    # from the examples it lists (uv run python -m agent_api.examples).
+    dataset_file: Path = Path(__file__).with_name("dataset.json")
     examples_file: Path = Path(__file__).with_name("examples.json")
 
     @field_validator("web_origins", mode="before")

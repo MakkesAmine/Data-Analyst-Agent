@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, streamTurn } from "./api";
+import { ApiError, getQuota, streamTurn } from "./api";
 import type { StreamEvent } from "./types";
 
 function streamed(text: string, init: ResponseInit = {}): Response {
@@ -19,13 +19,18 @@ describe("streamTurn", () => {
     await streamTurn("/api/ask", { question: "Q" }, (event) => seen.push(event), {
       fetcher,
       base: "http://api.test",
+      visitor: "visitor-test-0001",
     });
     expect(fetcher).toHaveBeenCalledWith(
       "http://api.test/api/ask",
       expect.objectContaining({
         method: "POST",
         body: '{"question":"Q"}',
-        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+          "X-Visitor-Id": "visitor-test-0001",
+        },
       }),
     );
     expect(seen).toEqual([
@@ -64,5 +69,24 @@ describe("streamTurn", () => {
     const cut = streamed('event: start\ndata: {"thread_id":"t","remaining":null}\n\n');
     const call = streamTurn("/api/ask", {}, () => {}, { fetcher: async () => cut });
     await expect(call).rejects.toMatchObject({ message: expect.stringMatching(/stopped/) });
+  });
+});
+
+describe("getQuota", () => {
+  it("asks for the free questions of this browser", async () => {
+    const fetcher = vi.fn(async () => Response.json({ remaining: 2, limit: 3 }));
+    const quota = await getQuota("http://api.test", { fetcher, visitor: "visitor-test-0001" });
+    expect(quota).toEqual({ remaining: 2, limit: 3 });
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://api.test/api/quota",
+      expect.objectContaining({ headers: { "X-Visitor-Id": "visitor-test-0001" } }),
+    );
+  });
+
+  it("gives null when the API does not answer", async () => {
+    const offline = async () => {
+      throw new TypeError("fetch failed");
+    };
+    expect(await getQuota("http://api.test", { fetcher: offline, visitor: "visitor-test-0001" })).toBeNull();
   });
 });

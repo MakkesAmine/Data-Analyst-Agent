@@ -9,7 +9,10 @@ The database tools are served by an MCP server. That server also works on its ow
 client can use them. The agent is a LangGraph graph, the API streams each of its steps to the
 browser, and the interface is a single Next.js page.
 
-<!-- Demo video: uploaded to GitHub, link added here -->
+**Try it:** <https://data-analyst-agent-beryl.vercel.app>. Open an example to see an answer at
+once, or ask your own question: each visitor gets 3 free questions a day. The demo runs on free
+tiers (Vercel for the page, Render for the API and the MCP server, Neon for the database), so
+after a quiet spell the first request can take about a minute.
 
 https://github.com/user-attachments/assets/79eafb0d-5195-484f-a8b3-0a55e0d0d647
 
@@ -56,7 +59,7 @@ https://github.com/user-attachments/assets/79eafb0d-5195-484f-a8b3-0a55e0d0d647
 - **It runs cheaply.** It runs on a 6 GB laptop GPU with qwen3.5:4b (16,384-token context) or on
   Groq's free tier. A demo mode answers with 3 model calls, and the example questions are
   answered in advance, so showing them costs no model call at all.
-- **It is tested.** 374 Python tests (many against a real PostgreSQL), 46 unit tests for the
+- **It is tested.** 393 Python tests (many against a real PostgreSQL), 52 unit tests for the
   interface, and a CI workflow that runs them all.
 
 ## How it works
@@ -123,9 +126,10 @@ flowchart TD
 conversation's id and the free questions left), one `step` per finished step with its duration,
 then `clarification`, `answer` or `error`. A conversation answers one question at a time (a second
 one gets HTTP 409). The browser never sees an internal error: it gets a short message, and the
-server log keeps the details. For a public demo, each visitor (IP address) gets 3 free questions
-a day, with a cap of 60 for everyone; a refused question costs nothing and answering a
-clarification is free.
+server log keeps the details. For a public demo, each browser gets 3 free questions a day (it
+sends a random id that it keeps in its local storage, because behind a host's proxy every visitor
+can reach the API from the same address), with a cap of 60 for everyone; a refused question costs
+nothing and answering a clarification is free.
 
 **The interface** (`web/`) is a Next.js 16 page with React 19 and Vega-Lite 6. It shows the
 tables and their columns (searchable, a click inserts a column into the question), starter
@@ -368,19 +372,167 @@ resumes where it stopped. A complete run is logged in MLflow (`mlruns/`).
 
 ## Reuse it
 
-### On your own PostgreSQL database
+### Run it on your own data
 
-1. **Create a read-only role.** `db/init/10_roles.sh` is the template: SELECT only,
-   `default_transaction_read_only`, a `statement_timeout`, no TEMPORARY.
-2. **Describe your tables and columns** with `COMMENT ON TABLE` and `COMMENT ON COLUMN`. The
-   agent reads these descriptions to pick its tables; they matter more than anything else (see
-   [Why answers fail](#why-answers-fail)). Say what a row is, what each code means, and which
-   column to use for what.
-3. **Point the settings at it:** `PG_HOST`, `PG_PORT`, `ANALYST_RO_PASSWORD`, and
-   `AGENT_DATABASE` for the database name. The role name is `analyst_ro`.
-4. **Write your own example questions** in `agent_api/src/agent_api/examples.py`, then
-   `uv run python -m agent_api.examples` answers them once and writes `examples.json`. Check the
-   answers before you publish them.
+You clone the repository, put your tables in PostgreSQL, describe them, and the agent answers
+questions about them. It only ever reads your data. The commands are for bash: on Windows, use
+Git Bash or WSL (PowerShell has no `<` redirection). You need the tools listed in
+[What you need](#what-you-need).
+
+> **What goes to the model.** With Groq, the question, the descriptions of the tables and
+> columns, a few sample values and the first rows of each result are sent to Groq. For data that
+> must stay on your machine, use a local model: `LLM_MODEL=ollama:qwen3.5:4b`.
+
+**1. Clone the repository and install it.**
+
+```bash
+git clone https://github.com/MakkesAmine/Data-Analyst-Agent.git
+cd Data-Analyst-Agent
+cp .env.example .env
+uv sync
+```
+
+In `.env`, choose `PG_ADMIN_PASSWORD` and `ANALYST_RO_PASSWORD` (any passwords), and set
+`LLM_MODEL` and, for Groq, `GROQ_API_KEY`.
+
+**2. Start PostgreSQL.**
+
+```bash
+docker compose up -d db
+```
+
+This starts PostgreSQL 17 on `127.0.0.1:5433` and creates the read-only role `analyst_ro` with
+your `ANALYST_RO_PASSWORD`. It also creates the empty databases `olist`, `bird` and `app`, which
+you can ignore. If your data is already on a PostgreSQL server, skip this command and
+[use that server](#already-on-a-postgresql-server) instead.
+
+**3. Put your data in a database.** Create the database, then describe your tables as you
+create them. The descriptions (`COMMENT ON`) matter more than anything else: the agent reads
+them to pick its tables and columns (see [Why answers fail](#why-answers-fail)). Say what a row
+is, what each code means, and which column to use for what. Keep the tables in the `public`
+schema: it is the only one the agent reads.
+
+```bash
+docker compose exec db createdb -U postgres mydata
+mkdir -p data/mydata    # data/ is not tracked by Git
+```
+
+Put your tables in `data/mydata/schema.sql`. For example, with two tables:
+
+```sql
+CREATE TABLE customers (
+    customer_id integer PRIMARY KEY,
+    name        text NOT NULL,
+    city        text NOT NULL
+);
+CREATE TABLE orders (
+    order_id    integer PRIMARY KEY,
+    customer_id integer NOT NULL REFERENCES customers,
+    ordered_on  date NOT NULL,
+    total       numeric(10,2) NOT NULL
+);
+
+COMMENT ON TABLE customers IS 'One row per customer.';
+COMMENT ON COLUMN customers.city IS 'City given at sign-up, for example Tunis.';
+COMMENT ON TABLE orders IS 'One row per order.';
+COMMENT ON COLUMN orders.total IS 'Order total in euros, tax included.';
+```
+
+Then create the tables and load one CSV file (with a header line) per table, parents first:
+
+```bash
+docker compose exec -T db psql -U postgres -d mydata < data/mydata/schema.sql
+docker compose exec -T db psql -U postgres -d mydata \
+  -c "\copy customers FROM STDIN WITH (FORMAT csv, HEADER true)" < data/mydata/customers.csv
+docker compose exec -T db psql -U postgres -d mydata \
+  -c "\copy orders FROM STDIN WITH (FORMAT csv, HEADER true)" < data/mydata/orders.csv
+```
+
+**4. Let the read-only role read it.** Run this for every database you add:
+
+```bash
+docker compose exec -T db psql -U postgres -d mydata < db/grants.sql
+docker compose exec db psql -U postgres -d mydata -c "REVOKE TEMPORARY ON DATABASE mydata FROM PUBLIC"
+```
+
+The first command gives `analyst_ro` SELECT on the tables of `public`, now and later. The second
+removes the right to create temporary tables (the other layers of
+[Safety](#safety-read-only-by-construction) already stop writes).
+
+**5. Point the agent at your database.** In `.env`, change `AGENT_DATABASE=olist` to your
+database name, and add a line with the same name for the command line and the MCP server:
+
+```
+AGENT_DATABASE=mydata
+MCP_DATABASE=mydata
+```
+
+`AGENT_DATABASE` is read by the API and by `docker compose`; `MCP_DATABASE` by the command line
+and by the MCP server on its own.
+
+**6. Ask a question.**
+
+```bash
+uv run python -m agent_api.cli "How many orders were placed in 2024?"
+```
+
+For the interface, follow [3a or 3b of Run it](#3a-everything-in-docker) (`docker compose up -d
+--build`, or the API and `npm run dev`).
+
+**7. Describe your data for the interface.** The page is called "Data analyst" and has no
+database written in its code: it shows what one file says about your data, and the name of your
+database and your tables as they are in PostgreSQL. That file is
+`agent_api/src/agent_api/dataset.json`, which now describes Olist. Edit it for your data (or write
+another file and set `DATASET_FILE` in `.env`):
+
+```json
+{
+  "name": "Bookshop",
+  "summary": "Orders of a small online bookshop, 2024.",
+  "starters": [
+    { "title": "Sales", "icon": "bars", "questions": ["How many orders were placed in 2024?"] },
+    { "title": "Readers", "icon": "people", "questions": ["Which 3 cities have the most customers?"] }
+  ],
+  "examples": ["How many orders were placed in 2024?"]
+}
+```
+
+| Field | What it does |
+|---|---|
+| `name` | The name of your data in the side panel. Without it, the database name is used. |
+| `summary` | One line under the name, 300 characters at most. |
+| `starters` | Up to 6 themes of 1 to 6 questions each, offered before the first question. The `icon` is `bars`, `people`, `truck` or `star` (default `bars`). Without starters, that block is not shown. |
+| `examples` | Up to 12 questions to answer in advance: see below. |
+
+The file is checked when the API starts: a mistake stops it with a message that names the file
+and the field. Then answer the examples once, with your model, so that the page can show them
+without calling it:
+
+```bash
+uv run python -m agent_api.examples
+```
+
+This asks each question and writes the answers to `examples.json` (check them before you publish
+them). Until you do, delete `agent_api/src/agent_api/examples.json`, which holds the Olist
+answers. `tests/api/test_dataset.py` checks the Olist file and its answers: change or delete
+that test when you replace them.
+
+#### Already on a PostgreSQL server
+
+Skip `docker compose up -d db` and the `docker compose exec` commands: run the same SQL on your
+server with `psql`, as a user who may create roles. Create the role by hand (the name must be
+`analyst_ro`), in SQL rather than through a provider's web console, whose roles can hold far
+more than read access:
+
+```sql
+CREATE ROLE analyst_ro LOGIN PASSWORD '...';
+ALTER ROLE analyst_ro SET default_transaction_read_only = on;
+ALTER ROLE analyst_ro SET statement_timeout = '15s';
+```
+
+Then run `db/grants.sql` and the `REVOKE TEMPORARY` of step 4 on your database, and set `PG_HOST`,
+`PG_PORT`, `ANALYST_RO_PASSWORD` and `AGENT_DATABASE` in `.env`. For a server that requires
+SSL, add `PGSSLMODE=require`. `db/init/10_roles.sh` is the reference for the role.
 
 ### With another model
 
@@ -421,7 +573,7 @@ connects to `http://127.0.0.1:8765/mcp` (Streamable HTTP).
 | Route | What it does |
 |---|---|
 | `GET /api/health` | `{"status": "ok"}` |
-| `GET /api/schema` | The tables, their descriptions and their columns |
+| `GET /api/schema` | The tables, their descriptions and their columns, and the dataset's name, summary and starter questions |
 | `GET /api/examples` | The answers computed in advance |
 | `GET /api/quota` | The free questions left today (`null` without limits) |
 | `POST /api/ask` | `{"question", "thread_id"?}`: a stream of events |
@@ -429,6 +581,11 @@ connects to `http://127.0.0.1:8765/mcp` (Streamable HTTP).
 
 The browser reads the stream with `fetch()` (EventSource only sends GET requests).
 `web/lib/sse.ts` is a working reader.
+
+In demo mode (`DEMO_LIMITS=true`), the free questions are counted per visitor. Send a header
+`X-Visitor-Id` (8 to 64 letters, digits or dashes) to be counted apart from the others;
+`web/lib/visitor.ts` makes one and keeps it in the browser. A request without a usable id is
+counted for its address.
 
 ## Project layout
 
@@ -459,13 +616,13 @@ npm test                        # interface: unit tests
 npm run typecheck               # TypeScript, after Next has generated the route types
 ```
 
-- **374 Python tests** (372 without the BIRD database, which the other 2 need). The MCP server
+- **393 Python tests** (391 without the BIRD database, which the other 2 need). The MCP server
   and the guard are tested against a real PostgreSQL with a small synthetic copy of Olist
   (invented rows, same shape as the Kaggle files), including attempts to write, to sleep, to
   change a setting, to hide a function name, and a write sent without the guard, which the
   database itself refuses. The agent is tested with a scripted fake model, so every path of the
   graph runs without a real model. The suite also runs without a `.env` file, as in CI.
-- **46 unit tests** for the interface (Vitest): the stream reader, the API calls, the chart
+- **52 unit tests** for the interface (Vitest): the stream reader, the API calls, the browser id, the chart
   specs, the figure links, the conversation state, the steps, the suggestions, the formats and
   the CSV export.
 - **CI** (`.github/workflows/ci.yml`) runs the pre-commit checks, ruff, the Python tests

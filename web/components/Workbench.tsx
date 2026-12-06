@@ -108,7 +108,7 @@ export function Workbench({ start }: { start: Promise<Start> }) {
       <TablesPanel schema={schema} onColumn={addColumn} />
       <main id="main" className={styles.main} data-started={started || undefined}>
         <header className={styles.header}>
-          <h1 className={styles.title}>Ask the Olist database</h1>
+          <h1 className={styles.title}>Ask the data analyst</h1>
           {!started && (
             <p className={styles.lede}>
               The agent chooses the tables, writes a read-only SQL query, checks it, runs it and
@@ -125,6 +125,7 @@ export function Workbench({ start }: { start: Promise<Start> }) {
 
         {!started && schema !== null && (
           <Starters
+            themes={schema.dataset?.starters ?? []}
             examples={examples}
             onSuggest={suggest}
             onExample={(example) => dispatch({ type: "example", id: crypto.randomUUID(), example })}

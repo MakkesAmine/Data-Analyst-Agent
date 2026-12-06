@@ -1,8 +1,9 @@
 """The free questions of the public demo: a few per visitor and per day, and a cap for all.
 
-A visitor is an IP address. Behind a proxy, uvicorn's --proxy-headers option gives the
-address of the browser, not the proxy's. The counts live in memory: a restart gives everyone
-their questions back, which is acceptable for a demo.
+A visitor is whatever string the caller counts for: the id a browser keeps, or an address when
+there is none (see get_visitor in api.py). The counts live in memory: a restart gives everyone
+their questions back, which is acceptable for a demo. The daily cap is what bounds the cost: a
+caller that invents ids can use up the cap, but never more than the cap.
 """
 
 from __future__ import annotations

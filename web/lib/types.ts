@@ -71,6 +71,14 @@ export type Table = {
   columns: Column[];
 };
 
-export type Schema = { database: string; tables: Table[] };
+export type ThemeIcon = "bars" | "people" | "truck" | "star";
+
+/** A group of questions to start from (dataset.json on the API's side). */
+export type Theme = { title: string; icon?: ThemeIcon; questions: string[] };
+
+/** What the API says about the data. Optional: an older API does not send it. */
+export type Dataset = { name: string; summary: string; starters: Theme[] };
+
+export type Schema = { database: string; dataset?: Dataset; tables: Table[] };
 
 export type Example = { question: string; steps: StepDone[]; answer: Answer };

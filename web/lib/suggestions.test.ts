@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STARTERS, followUps } from "./suggestions";
+import { followUps } from "./suggestions";
 import type { Answer } from "./types";
 
 function answer(change: Partial<Answer>): Answer {
@@ -21,16 +21,6 @@ function answer(change: Partial<Answer>): Answer {
     ...change,
   };
 }
-
-describe("STARTERS", () => {
-  it("offers a few questions on each theme, in English and in French", () => {
-    expect(STARTERS.length).toBeGreaterThanOrEqual(3);
-    const questions = STARTERS.flatMap((theme) => theme.questions);
-    expect(new Set(questions).size).toBe(questions.length);
-    expect(questions.every((question) => question.length <= 120)).toBe(true);
-    expect(questions.some((question) => /[éèà]|Quel/.test(question))).toBe(true);
-  });
-});
 
 describe("followUps", () => {
   const rows = (count: number) => Array.from({ length: count }, (_, i) => [`c${i}`, i]);

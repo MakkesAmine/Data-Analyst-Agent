@@ -43,7 +43,7 @@ export function TablesPanel({ schema, onColumn }: Props) {
         <span className={styles.logo} aria-hidden="true">
           <Database size={18} />
         </span>
-        <span className={styles.brandName}>Olist analyst</span>
+        <span className={styles.brandName}>Data analyst</span>
         <button
           type="button"
           className={styles.toggle}
@@ -56,9 +56,24 @@ export function TablesPanel({ schema, onColumn }: Props) {
       </div>
 
       <div id="tables-body" className={styles.body} data-open={open}>
-        <p className={styles.dataset}>
-          A Brazilian e-commerce platform: about 100,000 orders from 2016 to 2018.
-        </p>
+        {schema && (
+          <section className={styles.dataset} aria-labelledby="dataset-name">
+            <h2 id="dataset-name" className={styles.datasetName}>
+              {schema.dataset?.name || schema.database}
+            </h2>
+            {schema.dataset?.summary && (
+              <p className={styles.datasetSummary}>{schema.dataset.summary}</p>
+            )}
+            <dl className={styles.facts}>
+              <dt>Database</dt>
+              <dd>
+                <code>{schema.database}</code>
+              </dd>
+              <dt>Engine</dt>
+              <dd>PostgreSQL</dd>
+            </dl>
+          </section>
+        )}
         <p className={styles.readOnly}>
           <Lock size={14} />
           Read only: the agent cannot change the data.

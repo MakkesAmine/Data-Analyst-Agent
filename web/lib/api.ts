@@ -2,6 +2,7 @@
 
 import { readEvents, toStreamEvent } from "./sse";
 import type { Example, Schema, StreamEvent } from "./types";
+import { VISITOR_HEADER, visitorId } from "./visitor";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
@@ -30,7 +31,12 @@ async function refusal(response: Response): Promise<string> {
   return `The API refused the request (status ${response.status}).`;
 }
 
-type Options = { fetcher?: typeof fetch; base?: string; signal?: AbortSignal };
+type Options = {
+  fetcher?: typeof fetch;
+  base?: string;
+  signal?: AbortSignal;
+  visitor?: string; // this browser's id, for the count of free questions
+};
 
 const OUTCOMES = new Set(["answer", "clarification", "error"]);
 
@@ -39,13 +45,17 @@ export async function streamTurn(
   path: "/api/ask" | "/api/clarify",
   body: Record<string, unknown>,
   onEvent: (event: StreamEvent) => void,
-  { fetcher = fetch, base = API_URL, signal }: Options = {},
+  { fetcher = fetch, base = API_URL, signal, visitor = visitorId() }: Options = {},
 ): Promise<void> {
   let response: Response;
   try {
     response = await fetcher(`${base}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        [VISITOR_HEADER]: visitor,
+      },
       body: JSON.stringify(body),
       signal,
     });
@@ -87,10 +97,16 @@ export async function getExamples(base = process.env.API_URL ?? API_URL): Promis
 
 export type Quota = { remaining: number | null; limit: number | null };
 
-/** Read from the browser: the free questions count per visitor's address. */
-export async function getQuota(base = API_URL): Promise<Quota | null> {
+/** Read from the browser: the free questions left for this browser (its id counts, not its address). */
+export async function getQuota(
+  base = API_URL,
+  { fetcher = fetch, visitor = visitorId() }: Pick<Options, "fetcher" | "visitor"> = {},
+): Promise<Quota | null> {
   try {
-    const response = await fetch(`${base}/api/quota`, { cache: "no-store" });
+    const response = await fetcher(`${base}/api/quota`, {
+      cache: "no-store",
+      headers: { [VISITOR_HEADER]: visitor },
+    });
     return response.ok ? ((await response.json()) as Quota) : null;
   } catch {
     return null;

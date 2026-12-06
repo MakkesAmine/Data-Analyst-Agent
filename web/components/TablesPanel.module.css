@@ -45,9 +45,42 @@
 
 .dataset {
   margin-top: var(--space-4);
+}
+
+.datasetName {
+  font-family: var(--display);
+  font-size: var(--step-0);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.datasetSummary {
+  margin-top: var(--space-1);
   color: var(--graphite);
   font-size: var(--step--1);
   line-height: 1.45;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--step--1);
+}
+
+.facts dt {
+  color: var(--graphite);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.facts code {
+  font-family: var(--mono);
 }
 
 .readOnly {

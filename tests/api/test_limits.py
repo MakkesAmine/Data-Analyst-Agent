@@ -107,6 +107,41 @@ async def test_each_address_has_its_own_questions(ro_pool):
     assert (first.status_code, second.status_code) == (200, 200)
 
 
+VISITOR = "X-Visitor-Id"
+
+
+@pytest.mark.db
+async def test_each_browser_has_its_own_questions_even_behind_one_address(ro_pool):
+    settings = make_settings(demo_limits=True, demo_per_visitor=1, demo_daily_cap=60)
+    model = ScriptedModel(answers=[OFF_TOPIC] * 2)
+    async with running(ro_pool, model, settings) as (client, _):
+        mine, other = {VISITOR: "browser-aaaaaaaa"}, {VISITOR: "browser-bbbbbbbb"}
+        first = await client.post("/api/ask", json={"question": "Rain?"}, headers=mine)
+        again = await client.post("/api/ask", json={"question": "Rain?"}, headers=mine)
+        second = await client.post("/api/ask", json={"question": "Rain?"}, headers=other)
+        left = {
+            name: (await client.get("/api/quota", headers={VISITOR: visitor})).json()["remaining"]
+            for name, visitor in [
+                ("mine", "browser-aaaaaaaa"),
+                ("other", "browser-bbbbbbbb"),
+                ("newcomer", "browser-cccccccc"),
+            ]
+        }
+    assert (first.status_code, again.status_code, second.status_code) == (200, 429, 200)
+    assert left == {"mine": 0, "other": 0, "newcomer": 1}
+
+
+@pytest.mark.parametrize("sent", ["", "short", "has spaces in it!", "x" * 65])
+@pytest.mark.db
+async def test_an_unusable_id_counts_for_the_address(ro_pool, sent):
+    settings = make_settings(demo_limits=True, demo_per_visitor=1, demo_daily_cap=60)
+    async with running(ro_pool, ScriptedModel(answers=[OFF_TOPIC]), settings) as (client, _):
+        asked = await client.post("/api/ask", json={"question": "Rain?"}, headers={VISITOR: sent})
+        without_id = (await client.get("/api/quota")).json()
+    assert asked.status_code == 200
+    assert without_id["remaining"] == 0  # the question was counted for the address
+
+
 @pytest.mark.db
 async def test_without_demo_limits_nothing_is_counted(ro_pool):
     async with running(ro_pool, ScriptedModel(answers=[OFF_TOPIC])) as (client, _):

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import uuid
 from collections.abc import AsyncIterable, AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
@@ -31,6 +32,7 @@ from pydantic import BaseModel, StringConstraints
 
 from agent_api.api_settings import ApiSettings
 from agent_api.database import Database, http_connection, open_database
+from agent_api.dataset import QUESTION_MAX_CHARS, load_dataset
 from agent_api.examples import answer_data, load_examples
 from agent_api.graph import AgentContext, StepDone, build_graph, stream_question
 from agent_api.limits import DemoLimits, LimitReached
@@ -39,7 +41,6 @@ from agent_api.state import AgentAnswer, Clarification
 
 logger = logging.getLogger(__name__)
 
-QUESTION_MAX_CHARS = 500
 CHOICE_MAX_CHARS = 200
 BUSY = "A question is still running in this conversation: wait for its answer."
 EXPIRED = "This conversation has expired: ask your question again."
@@ -145,9 +146,22 @@ def get_agent(request: Request) -> Agent:
     return request.app.state.agent
 
 
+VISITOR_HEADER = "X-Visitor-Id"
+VISITOR_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+
+
 def get_visitor(request: Request) -> str:
-    """The browser's IP address (uvicorn --proxy-headers sets it behind a proxy)."""
-    return request.client.host if request.client else "unknown"
+    """Who is asking, for the free questions: the id the browser keeps, else its address.
+
+    Behind a host's proxy every request can reach the API from the proxy's address, so an
+    address alone would give all visitors one shared count. The browser therefore sends a random
+    id of its own (web/lib/visitor.ts). A request without a usable id (a script, an old page)
+    is counted for its address.
+    """
+    sent = request.headers.get(VISITOR_HEADER, "")
+    if VISITOR_ID.fullmatch(sent):
+        return f"id:{sent}"
+    return f"ip:{request.client.host if request.client else 'unknown'}"
 
 
 type AgentDep = Annotated[Agent, Depends(get_agent)]
@@ -241,6 +255,8 @@ async def open_checkpointer(dsn: str) -> AsyncIterator[BaseCheckpointSaver]:
 def create_app(
     settings: ApiSettings, *, models: Sequence[BaseChatModel], open_db: OpenDatabase
 ) -> FastAPI:
+    dataset = load_dataset(settings.dataset_file, settings.agent_database)  # a mistake stops here
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with AsyncExitStack() as stack:
@@ -258,7 +274,10 @@ def create_app(
             app.state.agent = Agent(
                 graph=build_graph(checkpointer=checkpointer),
                 context=context,
-                schema=await read_schema(db, settings.agent_database),
+                schema={
+                    **await read_schema(db, settings.agent_database),
+                    "dataset": dataset.public(),
+                },
                 examples=load_examples(settings.examples_file),
                 limits=limits,
             )
@@ -269,7 +288,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=settings.web_origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", VISITOR_HEADER],
     )
     app.include_router(router)
     return app

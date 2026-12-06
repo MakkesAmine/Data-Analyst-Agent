@@ -4,34 +4,38 @@
 // in advance. A question goes into the box; an example opens at once.
 
 import type { ComponentType, CSSProperties } from "react";
-import { STARTERS } from "@/lib/suggestions";
-import type { Example } from "@/lib/types";
+import type { Example, Theme, ThemeIcon } from "@/lib/types";
 import { Bars, FollowUp, People, Star, Truck } from "./icons";
 import styles from "./Starters.module.css";
 
-const THEME_ICONS: Record<string, ComponentType<{ size?: number }>> = {
-  Sales: Bars,
-  Customers: People,
-  Delivery: Truck,
-  "Reviews and payments": Star,
+const THEME_ICONS: Record<ThemeIcon, ComponentType<{ size?: number }>> = {
+  bars: Bars,
+  people: People,
+  truck: Truck,
+  star: Star,
 };
 
 type Props = {
+  themes: Theme[];
   examples: Example[];
   onSuggest: (question: string) => void;
   onExample: (example: Example) => void;
 };
 
-export function Starters({ examples, onSuggest, onExample }: Props) {
+export function Starters({ themes, examples, onSuggest, onExample }: Props) {
   return (
-    <section className={styles.starters} aria-labelledby="starters-title">
-      <h2 id="starters-title" className={styles.title}>
-        Start from a question
-      </h2>
-      <p className={styles.note}>It goes into the box below: ask it as it is, or change it first.</p>
+    <section className={styles.starters} aria-label="Questions to start from">
+      {themes.length > 0 && (
+        <>
+          <h2 id="starters-title" className={styles.title}>
+            Start from a question
+          </h2>
+          <p className={styles.note}>It goes into the box below: ask it as it is, or change it first.</p>
+        </>
+      )}
       <div className={styles.grid}>
-        {STARTERS.map((theme, index) => {
-          const ThemeIcon = THEME_ICONS[theme.title] ?? Bars;
+        {themes.map((theme, index) => {
+          const Icon = THEME_ICONS[theme.icon ?? "bars"] ?? Bars;
           return (
             <section
               key={theme.title}
@@ -41,7 +45,7 @@ export function Starters({ examples, onSuggest, onExample }: Props) {
             >
               <h3 className={styles.cardTitle}>
                 <span className={styles.icon}>
-                  <ThemeIcon size={18} />
+                  <Icon size={18} />
                 </span>
                 {theme.title}
               </h3>

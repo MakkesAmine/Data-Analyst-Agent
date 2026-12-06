@@ -5,9 +5,9 @@ import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ask the Olist database",
+  title: "Data analyst",
   description:
-    "An agent that answers questions about the Olist e-commerce data with read-only SQL, and shows the steps, the query and the source of every figure.",
+    "An agent that answers questions about a PostgreSQL database with read-only SQL, and shows the steps, the query and the source of every figure.",
 };
 
 export const viewport: Viewport = {

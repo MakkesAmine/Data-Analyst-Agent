@@ -2,8 +2,9 @@
 
   uv run python -m agent_api.examples
 
-asks the questions below with the model named in .env and writes examples.json next to this
-file. Only the questions the agent answered are kept; check them before publishing.
+asks the questions listed under "examples" in dataset.json with the model named in .env and
+writes examples.json next to this file. Only the questions the agent answered are kept; check
+them before publishing.
 """
 
 from __future__ import annotations
@@ -17,16 +18,10 @@ from typing import Any
 
 from langgraph.checkpoint.memory import InMemorySaver
 
+from agent_api.dataset import load_dataset
 from agent_api.figures import figure_sources
 from agent_api.graph import AgentContext, StepDone, build_graph, stream_question
 from agent_api.state import AgentAnswer
-
-QUESTIONS = [
-    "Quelles sont les 10 catégories de produits qui rapportent le plus ?",
-    "Combien de commandes ont été passées chaque mois en 2017 ?",
-    "Which 5 states have the most customers?",
-    "How many orders came from each of the 5 cities with the most orders?",
-]
 
 
 def answer_data(answer: AgentAnswer) -> dict[str, Any]:
@@ -78,6 +73,7 @@ def main() -> int:
 
     load_dotenv(PROJECT_ROOT / ".env")
     settings = ApiSettings()
+    questions = load_dataset(settings.dataset_file, settings.agent_database).examples
     specs = model_specs(settings.agent_mode, None, os.environ)
     models = build_models(specs[0], specs[1:])
 
@@ -86,13 +82,13 @@ def main() -> int:
             context = AgentContext(
                 models=models, db=db, mode=settings.agent_mode, explore=settings.agent_explore
             )
-            return await compute_examples(QUESTIONS, context)
+            return await compute_examples(questions, context)
 
     examples = asyncio.run(run())
     text = json.dumps(examples, ensure_ascii=False, indent=1)
     settings.examples_file.write_text(text + "\n", encoding="utf-8")
-    print(f"{len(examples)} of {len(QUESTIONS)} examples written to {settings.examples_file}")
-    return 0 if len(examples) == len(QUESTIONS) else 1
+    print(f"{len(examples)} of {len(questions)} examples written to {settings.examples_file}")
+    return 0 if len(examples) == len(questions) else 1
 
 
 if __name__ == "__main__":

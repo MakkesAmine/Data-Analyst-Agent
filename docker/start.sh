@@ -19,8 +19,9 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 
-# Behind the host's proxy every request comes from the proxy: --forwarded-allow-ips lets the API
-# read the visitor's address from X-Forwarded-For, which the per-visitor limit counts.
+# Behind the host's proxy a request can come from the proxy's address: these options let the API
+# read the caller's address from X-Forwarded-For. The free questions are counted by the id the
+# browser sends; the address only counts for a request that has none.
 uvicorn agent_api.api:make_app --factory --host 0.0.0.0 --port "${PORT:-8000}" \
   --proxy-headers --forwarded-allow-ips '*' &
 api=$!

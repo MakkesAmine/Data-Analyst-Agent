@@ -199,6 +199,19 @@ def preflight(origin: str) -> dict[str, str]:
 
 
 @pytest.mark.db
+async def test_the_web_interface_may_send_its_visitor_id(ro_pool):
+    headers = {
+        **preflight(ORIGIN),
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "x-visitor-id",
+    }
+    async with running(ro_pool, ScriptedModel(answers=[])) as (client, _):
+        allowed = await client.options("/api/quota", headers=headers)
+    assert allowed.status_code == 200
+    assert "x-visitor-id" in allowed.headers["access-control-allow-headers"].lower()
+
+
+@pytest.mark.db
 async def test_only_the_web_interface_may_call_the_api(ro_pool):
     async with running(ro_pool, ScriptedModel(answers=[])) as (client, _):
         allowed = await client.options("/api/ask", headers=preflight(ORIGIN))
